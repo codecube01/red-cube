@@ -53,7 +53,10 @@ struct AlertsPane: View {
         var config = model.engine.config
         config.alertStyle = style
         do { try model.save(config) } catch { failure = texts.error(error) }
-        model.notifier.requestPermission()
-        Task { await check() }
+        Task {
+            // The old answer until the person has replied would be a false warning.
+            await model.notifier.requestPermission()
+            await check()
+        }
     }
 }

@@ -11,7 +11,7 @@ private let up = Texts.Alert(title: "ya", body: "", health: .green)
     var onClick: (() -> Void)?
     var sent: [String] = []
     var requests = 0
-    func requestPermission() { requests += 1 }
+    func requestPermission() async { requests += 1 }
     let allowed: Bool
     init(allowed: Bool) { self.allowed = allowed }
     func isAllowed() async -> Bool { allowed }
@@ -162,11 +162,11 @@ private let up = Texts.Alert(title: "ya", body: "", health: .green)
         let popup = Recorder(allowed: true), system = Recorder(allowed: false)
         var style = AlertStyle.popup
         let router = AlertRouter(popup: popup, system: system) { style }
-        router.requestPermission()
+        await router.requestPermission()
         router.send(down)
         #expect(await router.isAllowed())
         style = .system
-        router.requestPermission()
+        await router.requestPermission()
         router.send(up)
         #expect(await !router.isAllowed())
         #expect(popup.sent == ["git"])
@@ -190,6 +190,25 @@ private let up = Texts.Alert(title: "ya", body: "", health: .green)
         popup.send(.init(title: "b", body: "", health: .green))
         try await Task.sleep(for: .milliseconds(500))
         #expect(popup.panel.frame == last)
+        popup.dismiss()
+    }
+
+    @Test func crossMakesRoomAndLeaves() throws {
+        let popup = popup()
+        popup.send(.init(title: "git", body: "", health: .red, isOutage: true, time: "15:42"))
+        let content = try #require(popup.panel.contentView)
+        let cross = try #require(views(NSButton.self, in: content).first)
+        func time() -> NSTextField? { views(NSTextField.self, in: content).first { $0.stringValue == "15:42" } }
+        #expect(cross.isHidden)
+        #expect(time()?.alphaValue == 1)
+        popup.hold()
+        #expect(!cross.isHidden)
+        #expect(time()?.alphaValue == 0)
+        // The history opens and closes: no mouse exit arrives.
+        popup.isSuppressed = true
+        popup.isSuppressed = false
+        #expect(cross.isHidden)
+        #expect(time()?.alphaValue == 1)
         popup.dismiss()
     }
 }

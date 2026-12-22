@@ -38,7 +38,7 @@ import RedCubeCore
 
         let notifier = model.notifier
         notifier.onClick = { [weak self] in self?.status.showHistory() }
-        notifier.requestPermission()
+        Task { await notifier.requestPermission() }
         if let backup = model.corruptBackup {
             notifier.send(.init(title: texts.t("alert.corrupt.title"), body: texts.t("alert.corrupt.body", backup.lastPathComponent)))
         }
@@ -60,6 +60,7 @@ import RedCubeCore
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        settings?.commit()
         model?.engine.stop()
         runner.killAll()
     }

@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 
 struct GeneralPane: View {
     let model: AppModel
+    let edits: PendingEdits
     @State private var login = SMAppService.mainApp.status
     @State private var commands: CommandList?
     @State private var failure: String?
@@ -22,10 +23,10 @@ struct GeneralPane: View {
                 Section { Notice(text: texts.t("settings.corrupt", backup.lastPathComponent)) }
             }
             Section {
-                NumberRow(title: texts.t("settings.interval"), unit: texts.t("unit.seconds"), value: model.engine.config.intervalSeconds) { value in
+                NumberRow(edits: edits, title: texts.t("settings.interval"), unit: texts.t("unit.seconds"), value: model.engine.config.intervalSeconds) { value in
                     change { $0.intervalSeconds = value }
                 }
-                NumberRow(title: texts.t("settings.threshold"), unit: texts.t("unit.ms"), value: model.engine.config.slowThresholdMs) { value in
+                NumberRow(edits: edits, title: texts.t("settings.threshold"), unit: texts.t("unit.ms"), value: model.engine.config.slowThresholdMs) { value in
                     change { $0.slowThresholdMs = value }
                 }
             }
@@ -130,6 +131,7 @@ struct Notice: View {
 
 /// A number that applies on Return or when the field loses the focus.
 private struct NumberRow: View {
+    let edits: PendingEdits
     let title: String
     let unit: String
     let value: Int
@@ -155,10 +157,16 @@ private struct NumberRow: View {
             Text(title)
             if let problem { Text(problem).foregroundStyle(.red) }
         }
-        .onAppear { text = String(value) }
-        .onChange(of: value) { text = String(value) }
+        .onChange(of: value, initial: true) {
+            text = String(value)
+            // Registered again with every value: a view keeps the one it was made with.
+            edits[title] = commit
+        }
         .onChange(of: isFocused) { if !isFocused { commit() } }
-        .onDisappear(perform: commit)
+        .onDisappear {
+            commit()
+            edits[title] = nil
+        }
     }
 
     private func commit() {

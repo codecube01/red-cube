@@ -4,6 +4,7 @@ import SwiftUI
 /// One target. An existing one is saved on Return or when a field loses the focus, a new one with a button.
 struct TargetPane: View {
     let model: AppModel
+    let edits: PendingEdits
     let target: Target?
     let onSave: (Target) -> Void
     var onEnable: @MainActor (Bool) -> Void = { _ in }
@@ -11,15 +12,15 @@ struct TargetPane: View {
 
     @State private var draft: TargetDraft
     @State private var isTouched = false
-    @State private var isDeleting = false
     @FocusState private var focus: Field?
     private let texts = Texts.shared
 
     private enum Field { case name, source, proxy }
 
-    init(model: AppModel, target: Target?, onSave: @escaping (Target) -> Void,
+    init(model: AppModel, edits: PendingEdits, target: Target?, onSave: @escaping (Target) -> Void,
          onEnable: @escaping @MainActor (Bool) -> Void = { _ in }, onDelete: @escaping () -> Void = {}) {
         self.model = model
+        self.edits = edits
         self.target = target
         self.onSave = onSave
         self.onEnable = onEnable
@@ -48,7 +49,7 @@ struct TargetPane: View {
             }
             if target != nil {
                 Section {
-                    Button(texts.t("settings.deleteTarget"), role: .destructive) { isDeleting = true }
+                    Button(texts.t("settings.deleteTarget"), role: .destructive) { onDelete() }
                         .buttonStyle(.plain)
                         .foregroundStyle(.red)
                 }
@@ -59,10 +60,13 @@ struct TargetPane: View {
         .onChange(of: focus) { if target != nil { commit() } }
         .onChange(of: draft) { isTouched = true }
         .onChange(of: draft.kind) { if target != nil { commit() } }
-        .onDisappear { if target != nil { commit() } }
-        .onAppear { if target == nil { focus = .name } }
-        .confirmationDialog(texts.t("settings.delete.question", target?.name ?? ""), isPresented: $isDeleting) {
-            Button(texts.t("settings.delete"), role: .destructive, action: onDelete)
+        .onAppear {
+            if let target { edits[target.id] = commit } else { focus = .name }
+        }
+        .onDisappear {
+            guard let target else { return }
+            commit()
+            edits[target.id] = nil
         }
     }
 
@@ -131,8 +135,9 @@ struct TargetPane: View {
 
     private func commit() {
         guard var new = try? draft.target() else { return }
-        if let target {
-            // The switch is saved on its own and may have changed since the form opened.
+        if let id = target?.id {
+            // This may run late: the target can be gone, and its switch is saved on its own.
+            guard let target = model.engine.config.targets.first(where: { $0.id == id }) else { return }
             new = Target(id: target.id, name: new.name, enabled: target.enabled, kind: new.kind, proxy: new.proxy)
             guard !new.sameContent(as: target) else { return }
         }

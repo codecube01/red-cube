@@ -3,8 +3,8 @@ import UserNotifications
 
 @MainActor protocol Notifier: AnyObject {
     var onClick: (() -> Void)? { get set }
-    /// Shows the system prompt once; macOS remembers the answer.
-    func requestPermission()
+    /// Shows the system prompt once and waits for the answer; macOS remembers it.
+    func requestPermission() async
     func isAllowed() async -> Bool
     func send(_ alert: Texts.Alert)
 }
@@ -18,8 +18,8 @@ import UserNotifications
         center.delegate = self
     }
 
-    func requestPermission() {
-        Task { _ = try? await center.requestAuthorization(options: [.alert, .sound]) }
+    func requestPermission() async {
+        _ = try? await center.requestAuthorization(options: [.alert, .sound])
     }
 
     func isAllowed() async -> Bool {

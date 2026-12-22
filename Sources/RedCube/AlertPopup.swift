@@ -17,7 +17,9 @@ import RedCubeCore
     private var outage: Texts.Alert?
     private var notices: [Texts.Alert] = []
     private var isDismissed = false
-    private var isHeld = false
+    private var isHeld = false { didSet { showCross() } }
+    private var times: [NSTextField] = []
+    private var cross: NSButton?
     private var closing: Task<Void, Never>?
     private let lifetime: Duration
     private let playsSound: Bool
@@ -44,6 +46,7 @@ import RedCubeCore
         stack.widthAnchor.constraint(equalToConstant: Self.width).isActive = true
         let background = PopupBackground(popup: self, content: stack)
         panel.contentView = background
+        cross = background.cross
     }
 
     /// Centered under the icon; without a visible icon, in the top right corner.
@@ -61,7 +64,7 @@ import RedCubeCore
         screen.maxY - usable.maxY > 5 && screen.contains(NSPoint(x: icon.midX, y: icon.midY)) ? icon : nil
     }
 
-    func requestPermission() {}
+    func requestPermission() async {}
     func isAllowed() async -> Bool { true }
 
     func send(_ alert: Texts.Alert) {
@@ -106,6 +109,12 @@ import RedCubeCore
         scheduleNoticeRemoval()
     }
 
+    /// The cross takes the place of the time while the pointer is over the window.
+    private func showCross() {
+        cross?.isHidden = !isHeld
+        times.forEach { $0.alphaValue = isHeld ? 0 : 1 }
+    }
+
     private func scheduleNoticeRemoval() {
         closing?.cancel()
         guard !isHeld, !notices.isEmpty else { return }
@@ -127,7 +136,9 @@ import RedCubeCore
             return
         }
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        times = []
         shown.forEach { stack.addArrangedSubview(row($0)) }
+        showCross()
         content.layoutSubtreeIfNeeded()
         let frame = place(content.fittingSize)
         if panel.isVisible {
@@ -167,6 +178,7 @@ import RedCubeCore
         body.maximumNumberOfLines = 3
         body.preferredMaxLayoutWidth = Self.width - 32 - 32 - 12
         let time = label(alert.time ?? "", .systemFont(ofSize: 11), .tertiaryLabelColor)
+        times.append(time)
         time.setContentCompressionResistancePriority(.required, for: .horizontal)
 
         let head = NSStackView()
@@ -193,7 +205,7 @@ private final class PopupPanel: NSPanel {
 
 private final class PopupBackground: NSView {
     private weak var popup: AlertPopup?
-    private let cross = NSButton()
+    let cross = NSButton()
 
     init(popup: AlertPopup, content: NSView) {
         self.popup = popup
@@ -227,12 +239,15 @@ private final class PopupBackground: NSView {
     /// Liquid Glass where the system has it, the popover material before.
     private static func material(around content: NSView) -> NSView {
         let radius: CGFloat = 20
+        // Older Command Line Tools, the newest ones for macOS 14, do not know the class at all.
+        #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
             let glass = NSGlassEffectView()
             glass.cornerRadius = radius
             glass.contentView = content
             return glass
         }
+        #endif
         let effect = NSVisualEffectView()
         effect.material = .popover
         effect.state = .active
@@ -255,16 +270,13 @@ private final class PopupBackground: NSView {
     }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseEntered(with event: NSEvent) {
-        cross.isHidden = false
         popup?.hold()
     }
     override func mouseExited(with event: NSEvent) {
-        cross.isHidden = true
         popup?.release()
     }
     override func mouseUp(with event: NSEvent) { popup?.click() }
     @objc private func dismiss() {
-        cross.isHidden = true
         popup?.dismiss()
     }
     override func accessibilityPerformPress() -> Bool {
@@ -299,7 +311,7 @@ private extension NSView {
         for channel in [popup, system] { channel.onClick = { [weak self] in self?.onClick?() } }
     }
 
-    func requestPermission() { current.requestPermission() }
+    func requestPermission() async { await current.requestPermission() }
     func isAllowed() async -> Bool { await current.isAllowed() }
     func send(_ alert: Texts.Alert) { current.send(alert) }
 }

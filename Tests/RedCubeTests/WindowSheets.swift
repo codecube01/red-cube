@@ -6,7 +6,7 @@ import Testing
 
 @MainActor private final class QuietNotifier: Notifier {
     var onClick: (() -> Void)?
-    func requestPermission() {}
+    func requestPermission() async {}
     func isAllowed() async -> Bool { true }
     func send(_ alert: Texts.Alert) {}
 }

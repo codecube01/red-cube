@@ -6,8 +6,10 @@ struct SettingsView: View {
     enum Page: Hashable { case general, alerts, target(UUID), newTarget }
 
     let model: AppModel
+    let edits: PendingEdits
     @State var page: Page? = .general
     @State private var failure: String?
+    @State private var deleting: Target?
     private let texts = Texts.shared
 
     private var targets: [Target] { model.engine.config.targets }
@@ -24,6 +26,9 @@ struct SettingsView: View {
         }
         .navigationSplitViewStyle(.balanced)
         .alert(texts.t("settings.failed"), isPresented: isPresent($failure)) {} message: { Text(failure ?? "") }
+        .confirmationDialog(texts.t("settings.delete.question", deleting?.name ?? ""), isPresented: isPresent($deleting), presenting: deleting) { target in
+            Button(texts.t("settings.delete"), role: .destructive) { delete(target.id) }
+        }
     }
 
     private var sidebar: some View {
@@ -41,7 +46,7 @@ struct SettingsView: View {
                     .tag(Page.target(target.id))
                     .contextMenu {
                         Button(texts.t(target.enabled ? "settings.turnOff" : "settings.turnOn")) { setEnabled(target.id, !target.enabled) }
-                        Button(texts.t("settings.delete"), role: .destructive) { delete(target.id) }
+                        Button(texts.t("settings.delete"), role: .destructive) { deleting = target }
                     }
                 }
                 .onMove { from, to in change { $0.move(fromOffsets: from, toOffset: to) } }
@@ -51,7 +56,7 @@ struct SettingsView: View {
             }
         }
         .listStyle(.sidebar)
-        .onDeleteCommand { if case .target(let id) = page { delete(id) } }
+        .onDeleteCommand { if case .target(let id) = page { deleting = targets.first { $0.id == id } } }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Button { page = .newTarget } label: {
                 Label(texts.t("settings.add"), systemImage: "plus")
@@ -68,23 +73,23 @@ struct SettingsView: View {
     @ViewBuilder private var detail: some View {
         switch page {
         case .general, nil:
-            GeneralPane(model: model).navigationTitle(texts.t("settings.general"))
+            GeneralPane(model: model, edits: edits).navigationTitle(texts.t("settings.general"))
         case .alerts:
             AlertsPane(model: model).navigationTitle(texts.t("settings.alerts"))
         case .newTarget:
-            TargetPane(model: model, target: nil) { new in
+            TargetPane(model: model, edits: edits, target: nil) { new in
                 change { $0.append(new) }
                 page = .target(new.id)
             }
             .navigationTitle(texts.t("settings.new"))
         case .target(let id):
             if let target = targets.first(where: { $0.id == id }) {
-                TargetPane(model: model, target: target, onSave: { new in replace(id, new) }, onEnable: { setEnabled(id, $0) }, onDelete: { delete(id) })
+                TargetPane(model: model, edits: edits, target: target, onSave: { new in replace(id, new) }, onEnable: { setEnabled(id, $0) }, onDelete: { deleting = target })
                     .id(id)
                     .navigationTitle(target.name)
             } else {
                 // The target is gone, for example after an import.
-                GeneralPane(model: model).navigationTitle(texts.t("settings.general"))
+                GeneralPane(model: model, edits: edits).navigationTitle(texts.t("settings.general"))
             }
         }
     }
