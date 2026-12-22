@@ -25,7 +25,7 @@ import RedCubeCore
             return
         }
         log = EventLog(path: env["REDCUBE_LOG"])
-        status = StatusController(model: model)
+        status = StatusController(model: model) { }
 
         let notifier = model.notifier
         notifier.onClick = { [weak self] in self?.status.showHistory() }

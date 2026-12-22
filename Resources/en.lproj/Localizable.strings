@@ -19,3 +19,12 @@
 "status.noTargets" = "No targets";
 "status.checking" = "Checking…";
 "status.slow" = "%@: %d ms";
+
+/* History */
+"history.down" = "%@ is not responding";
+"history.since" = "since %@";
+"history.more" = "and %d more";
+"history.pause" = "Pause";
+"history.resume" = "Resume";
+"history.settings" = "Settings…";
+"history.quit" = "Quit";

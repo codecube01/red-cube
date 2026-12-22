@@ -19,3 +19,12 @@
 "status.noTargets" = "Нет целей";
 "status.checking" = "Проверяю…";
 "status.slow" = "%@: %d мс";
+
+/* History */
+"history.down" = "%@ не отвечает";
+"history.since" = "с %@";
+"history.more" = "и ещё %d";
+"history.pause" = "Пауза";
+"history.resume" = "Продолжить";
+"history.settings" = "Настройки…";
+"history.quit" = "Выход";
