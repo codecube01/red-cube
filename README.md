@@ -6,10 +6,10 @@ A macOS menu bar app that checks your addresses in the background. The cube turn
 
 | Cube | Meaning |
 |---|---|
-| Green edges | everything responds |
-| Yellow edges | something is slow (1500 ms by default), or only a part of a host group responds |
-| Filled red | an address or a whole group is down |
-| Plain edges, like other icons | paused, no targets, or no results yet |
+| Green | everything responds |
+| Yellow | something is slow (1500 ms by default), or only a part of a host group responds |
+| Red | an address or a whole group is down |
+| Only edges, plain like other icons | paused, no targets, or no results yet |
 
 You get one alert when a target goes down and one when it is back: a small window under the cube that stays until everything is back, or a macOS notification if you choose so in the settings. Yellow and violet only change the cube.
 

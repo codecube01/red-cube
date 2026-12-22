@@ -1,11 +1,11 @@
 import AppKit
 import RedCubeCore
 
-/// The edges of a cube: green when all is well, yellow for a warning, filled red for an outage, plain when idle.
+/// A cube filled with the color of the worst state: green, yellow or red. When idle, only its plain edges are left.
 enum CubeIcon {
     static func color(_ health: Health?) -> NSColor {
         switch health {
-        case .green: NSColor(srgbRed: 0.18, green: 0.70, blue: 0.32, alpha: 1)
+        case .green: NSColor(srgbRed: 0.16, green: 0.78, blue: 0.35, alpha: 1)
         case .yellow: NSColor(srgbRed: 0.93, green: 0.68, blue: 0.05, alpha: 1)
         case .violet: NSColor(srgbRed: 0.62, green: 0.36, blue: 0.90, alpha: 1)
         case .red: NSColor(srgbRed: 0.90, green: 0.18, blue: 0.16, alpha: 1)
@@ -47,8 +47,8 @@ enum CubeIcon {
         context.setFillColor(ink.cgColor)
         context.addLines(between: [top, upRight, downRight, bottom, downLeft, upLeft])
         context.closePath()
-        context.drawPath(using: health == .red ? .fillStroke : .stroke)
-        if health == .red { context.setBlendMode(.clear) }
+        context.drawPath(using: health == nil ? .stroke : .fillStroke)
+        if health != nil { context.setBlendMode(.clear) }
         for end in [upLeft, upRight, bottom] {
             context.move(to: center)
             context.addLine(to: end)

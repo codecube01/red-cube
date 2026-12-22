@@ -22,16 +22,15 @@ import Testing
         for health in [Health.green, .yellow, .violet, .red] { #expect(!CubeIcon.image(health).isTemplate) }
     }
 
-    @Test func onlyRedIsFilled() throws {
+    @Test func onlyIdleCubeIsHollow() throws {
         // A point inside the left face, away from every edge.
-        func alpha(_ health: Health) throws -> CGFloat {
+        func alpha(_ health: Health?) throws -> CGFloat {
             let tiff = try #require(CubeIcon.image(health, size: 72).tiffRepresentation)
             let bitmap = try #require(NSBitmapImageRep(data: tiff))
             return try #require(bitmap.colorAt(x: bitmap.pixelsWide * 31 / 100, y: bitmap.pixelsHigh * 58 / 100)).alphaComponent
         }
-        #expect(try alpha(.red) == 1)
-        #expect(try alpha(.green) == 0)
-        #expect(try alpha(.yellow) == 0)
+        for health in [Health.green, .yellow, .red] { #expect(try alpha(health) == 1) }
+        #expect(try alpha(nil) == 0)
     }
 
     /// What the menu bar does with a template image.
