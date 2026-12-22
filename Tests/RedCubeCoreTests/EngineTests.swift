@@ -240,6 +240,20 @@ private let ya = "https://ya.ru", ex = "https://example.com"
         #expect(alerts() == ["down:ya", "down:ya"])
     }
 
+    @Test func editedTargetKeepsItsIDButStartsClean() async throws {
+        world.exitCodes[ya] = 28
+        let (engine, alerts) = engine([Target(name: "ya", kind: .url(ya))])
+        engine.start()
+        try await nextRound(engine)
+        var config = engine.config
+        config.targets[0].name = "renamed"
+        engine.apply(config)
+        #expect(engine.config.targets[0].id == config.targets[0].id)
+        #expect(engine.iconHealth == nil)
+        try await eventually("round") { engine.history.rounds.count == 2 }
+        #expect(alerts() == ["down:ya", "down:renamed"])
+    }
+
     @Test func editingAnotherTargetKeepsAlertState() async throws {
         world.exitCodes[ya] = 28
         let (engine, alerts) = engine([Target(name: "ya", kind: .url(ya)), Target(name: "ex", kind: .url(ex))])

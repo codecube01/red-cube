@@ -94,8 +94,11 @@ public struct EngineDeps: Sendable {
 
     /// Unchanged targets keep their alert state; edited, removed and disabled ones are forgotten without an alert.
     public func apply(_ new: Config) {
+        let old = Dictionary(uniqueKeysWithValues: config.targets.map { ($0.id, $0) })
         config = new.adoptingIDs(from: config)
-        let kept = Set(config.targets.filter(\.enabled).map(\.id))
+        let kept = Set(config.targets.filter { target in
+            target.enabled && old[target.id].map(target.sameContent) == true
+        }.map(\.id))
         policy.keepOnly(kept)
         latest.removeAll { !kept.contains($0.targetID) }
         lists = lists.filter { kept.contains($0.key) }

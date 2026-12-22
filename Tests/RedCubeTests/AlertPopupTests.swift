@@ -178,4 +178,18 @@ private let up = Texts.Alert(title: "ya", body: "", health: .green)
         system.onClick?()
         #expect(clicks == 2)
     }
+
+    @Test func growsWhileStillAppearing() async throws {
+        var last = NSRect.zero
+        let popup = AlertPopup(playsSound: false) { size in
+            last = NSRect(origin: NSPoint(x: -20000, y: -20000), size: size)
+            return last
+        }
+        popup.send(.init(title: "a", body: "", health: .red, isOutage: true))
+        try await Task.sleep(for: .milliseconds(50))
+        popup.send(.init(title: "b", body: "", health: .green))
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(popup.panel.frame == last)
+        popup.dismiss()
+    }
 }

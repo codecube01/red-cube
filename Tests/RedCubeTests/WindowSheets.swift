@@ -1,6 +1,5 @@
 import AppKit
 import Foundation
-import SwiftUI
 import Testing
 @testable import RedCube
 @testable import RedCubeCore
@@ -17,30 +16,20 @@ import Testing
     private let language = ProcessInfo.processInfo.environment["REDCUBE_SHEETS_LANG"] ?? "ru"
     private let folder = URL(filePath: ProcessInfo.processInfo.environment["REDCUBE_SHEETS"] ?? "/tmp")
 
-    private func save(_ controller: NSViewController, _ name: String, size: NSSize) async throws {
+    /// Asks the window server for the picture: glass and sidebars do not draw into a bitmap.
+    private func save(_ window: NSWindow, _ name: String) async throws {
         for (theme, appearance) in [("dark", NSAppearance.Name.darkAqua), ("light", .aqua)] {
-            let window = NSWindow(contentViewController: controller)
-            window.isReleasedWhenClosed = false
-            window.styleMask = [.titled]
             window.appearance = NSAppearance(named: appearance)
-            window.setContentSize(size)
-            window.setFrameOrigin(NSPoint(x: -20000, y: -20000))
-            window.orderBack(nil)
-            try await Task.sleep(for: .milliseconds(400))
-            let view = try #require(window.contentView)
-            let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-            window.appearance?.performAsCurrentDrawingAppearance {
-                NSGraphicsContext.saveGraphicsState()
-                NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
-                NSColor.windowBackgroundColor.setFill()
-                view.bounds.fill()
-                NSGraphicsContext.restoreGraphicsState()
-            }
-            view.cacheDisplay(in: view.bounds, to: bitmap)
-            try bitmap.representation(using: .png, properties: [:])?.write(to: folder.appending(path: "\(name)-\(theme).png"))
-            window.orderOut(nil)
-            window.contentViewController = nil
+            // Below the wallpaper: on a screen, as the capture needs, but out of sight.
+            window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+            window.setFrameOrigin(NSPoint(x: 100, y: 100))
+            window.orderFrontRegardless()
+            try await Task.sleep(for: .milliseconds(500))
+            let file = folder.appending(path: "\(name)-\(theme).png").path
+            let tool = try Process.run(URL(filePath: "/usr/sbin/screencapture"), arguments: ["-x", "-o", "-l", "\(window.windowNumber)", file])
+            while tool.isRunning { try await Task.sleep(for: .milliseconds(20)) }
         }
+        window.orderOut(nil)
     }
 
     @Test func render() async throws {
@@ -76,18 +65,24 @@ import Testing
         let texts = Texts(bundle: try #require(Bundle(url: URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appending(path: "Resources/\(language).lproj"))))
         Texts.shared = texts
-        let history = HistoryViewController(engine: model.engine) {}
-        try await save(history, "history", size: NSSize(width: 460, height: 380))
-        try await save(NSHostingController(rootView: TargetsPane(model: model)), "targets", size: NSSize(width: 460, height: 360))
-        try await save(NSHostingController(rootView: GeneralPane(model: model)), "general", size: NSSize(width: 460, height: 340))
-        try await save(NSHostingController(rootView: TargetForm(target: model.engine.config.targets[3]) { _ in }), "form", size: NSSize(width: 440, height: 330))
-        model.engine.stop()
-        let popup = AlertPopup(playsSound: false) { NSRect(origin: NSPoint(x: -20000, y: -20000), size: $0) }
-        popup.send(.init(title: texts.t("alert.down.one", "git"), body: ">10s", health: .red, isOutage: true))
+        let settings = SettingsWindowController(model: model)
+        let targets = model.engine.config.targets
+        for (page, name) in [(SettingsView.Page.general, "general"), (.alerts, "alerts"), (.target(targets[3].id), "target"),
+                             (.target(targets[2].id), "group"), (.newTarget, "new")] {
+            try await save(settings.make(page: page), name)
+        }
+        let history = NSWindow(contentViewController: HistoryViewController(engine: model.engine) {})
+        history.isReleasedWhenClosed = false
+        history.styleMask = [.titled, .fullSizeContentView]
+        history.titlebarAppearsTransparent = true
+        history.titleVisibility = .hidden
+        try await save(history, "history")
+        let popup = AlertPopup(playsSound: false) { NSRect(origin: NSPoint(x: 100, y: 100), size: $0) }
+        popup.panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+        popup.send(.init(title: texts.t("alert.down.one", "git"), body: ">10s", health: .red, isOutage: true, time: texts.since(clock)))
         popup.send(.init(title: texts.t("alert.up.one", "ya"), body: "", health: .green))
-        let controller = NSViewController()
-        controller.view = try #require(popup.panel.contentView)
-        try await save(controller, "popup", size: popup.panel.frame.size)
+        try await save(popup.panel, "popup")
         popup.dismiss()
+        model.engine.stop()
     }
 }

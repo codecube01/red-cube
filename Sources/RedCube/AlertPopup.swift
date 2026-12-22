@@ -12,6 +12,8 @@ import RedCubeCore
     var rows: [Texts.Alert] { [outage].compactMap { $0 } + notices }
 
     private static let noticeLimit = 2
+    /// Like a system banner: the size does not jump with the text.
+    private static let width: CGFloat = 320
     private var outage: Texts.Alert?
     private var notices: [Texts.Alert] = []
     private var isDismissed = false
@@ -38,15 +40,9 @@ import RedCubeCore
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 12
-        stack.edgeInsets = NSEdgeInsets(top: 14, left: 14, bottom: 14, right: 30)
-        let background = PopupBackground(popup: self)
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        background.addSubview(stack, positioned: .below, relativeTo: nil)
-        NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: background.topAnchor), stack.bottomAnchor.constraint(equalTo: background.bottomAnchor),
-            stack.leadingAnchor.constraint(equalTo: background.leadingAnchor), stack.trailingAnchor.constraint(equalTo: background.trailingAnchor),
-            stack.widthAnchor.constraint(greaterThanOrEqualToConstant: 220), stack.widthAnchor.constraint(lessThanOrEqualToConstant: 360),
-        ])
+        stack.edgeInsets = NSEdgeInsets(top: 14, left: 16, bottom: 14, right: 16)
+        stack.widthAnchor.constraint(equalToConstant: Self.width).isActive = true
+        let background = PopupBackground(popup: self, content: stack)
         panel.contentView = background
     }
 
@@ -142,38 +138,50 @@ import RedCubeCore
         panel.invalidateShadow()
     }
 
+    /// Only fades: an animated frame would win over a new size that comes meanwhile.
     private func appear(at frame: NSRect) {
-        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        panel.setFrame(still ? frame : frame.offsetBy(dx: 0, dy: 10), display: true)
+        panel.setFrame(frame, display: true)
         panel.alphaValue = 0
         panel.orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.22
-            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            context.duration = 0.2
             panel.animator().alphaValue = 1
-            panel.animator().setFrame(frame, display: true)
         }
     }
 
     private func row(_ alert: Texts.Alert) -> NSView {
-        let cube = NSImageView(image: CubeIcon.image(alert.health, size: 28))
+        func label(_ text: String, _ font: NSFont, _ color: NSColor) -> NSTextField {
+            let field = NSTextField(wrappingLabelWithString: text)
+            field.font = font
+            field.textColor = color
+            field.isSelectable = false
+            field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            return field
+        }
+        let cube = NSImageView(image: CubeIcon.image(alert.health, size: 32))
         cube.setContentHuggingPriority(.required, for: .horizontal)
-        let title = NSTextField(labelWithString: alert.title)
-        title.font = .systemFont(ofSize: 13, weight: .semibold)
-        let body = NSTextField(wrappingLabelWithString: alert.body)
-        body.font = .systemFont(ofSize: 11)
-        body.textColor = .secondaryLabelColor
-        body.isSelectable = false
-        body.maximumNumberOfLines = 3
-        body.preferredMaxLayoutWidth = 280
+        let title = label(alert.title, .systemFont(ofSize: 13, weight: .semibold), .labelColor)
+        title.maximumNumberOfLines = 1
         title.lineBreakMode = .byTruncatingTail
-        title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let text = NSStackView(views: alert.body.isEmpty ? [title] : [title, body])
+        let body = label(alert.body, .systemFont(ofSize: 12), .secondaryLabelColor)
+        body.maximumNumberOfLines = 3
+        body.preferredMaxLayoutWidth = Self.width - 32 - 32 - 12
+        let time = label(alert.time ?? "", .systemFont(ofSize: 11), .tertiaryLabelColor)
+        time.setContentCompressionResistancePriority(.required, for: .horizontal)
+
+        let head = NSStackView()
+        head.alignment = .firstBaseline
+        head.setViews([title], in: .leading)
+        head.setViews([time], in: .trailing)
+        let text = NSStackView(views: alert.body.isEmpty ? [head] : [head, body])
         text.orientation = .vertical
         text.alignment = .leading
         text.spacing = 2
+        text.widthAnchor.constraint(equalToConstant: Self.width - 32 - 32 - 12).isActive = true
+        head.widthAnchor.constraint(equalTo: text.widthAnchor).isActive = true
         let row = NSStackView(views: [cube, text])
-        row.spacing = 10
+        row.spacing = 12
+        row.widthAnchor.constraint(equalToConstant: Self.width - 32).isActive = true
         return row
     }
 }
@@ -183,13 +191,14 @@ private final class PopupPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-private final class PopupBackground: NSVisualEffectView {
+private final class PopupBackground: NSView {
     private weak var popup: AlertPopup?
     private let cross = NSButton()
 
-    init(popup: AlertPopup) {
+    init(popup: AlertPopup, content: NSView) {
         self.popup = popup
         super.init(frame: .zero)
+        fill(with: Self.material(around: content))
         let hide = Texts.shared.t("popup.hide")
         cross.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: hide)?
             .withSymbolConfiguration(.init(pointSize: 9, weight: .bold))
@@ -202,30 +211,42 @@ private final class PopupBackground: NSVisualEffectView {
         cross.translatesAutoresizingMaskIntoConstraints = false
         addSubview(cross)
         NSLayoutConstraint.activate([
-            cross.topAnchor.constraint(equalTo: topAnchor, constant: 6), cross.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
+            cross.topAnchor.constraint(equalTo: topAnchor, constant: 4), cross.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
             cross.widthAnchor.constraint(equalToConstant: 20), cross.heightAnchor.constraint(equalToConstant: 20),
         ])
         setAccessibilityCustomActions([NSAccessibilityCustomAction(name: hide) { [weak popup] in
             popup?.dismiss()
             return true
         }])
-        material = .popover
-        state = .active
-        blendingMode = .behindWindow
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+        setAccessibilityRole(.button)
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    /// Liquid Glass where the system has it, the popover material before.
+    private static func material(around content: NSView) -> NSView {
+        let radius: CGFloat = 20
+        if #available(macOS 26.0, *) {
+            let glass = NSGlassEffectView()
+            glass.cornerRadius = radius
+            glass.contentView = content
+            return glass
+        }
+        let effect = NSVisualEffectView()
+        effect.material = .popover
+        effect.state = .active
         // A mask, unlike a layer radius, also shapes the window shadow.
-        let radius: CGFloat = 16
         let mask = NSImage(size: NSSize(width: radius * 2 + 1, height: radius * 2 + 1), flipped: false) { rect in
             NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
             return true
         }
         mask.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
         mask.resizingMode = .stretch
-        maskImage = mask
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
-        setAccessibilityRole(.button)
+        effect.maskImage = mask
+        effect.fill(with: content)
+        return effect
     }
-
-    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
     /// The whole window is one button, except the cross.
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -249,6 +270,17 @@ private final class PopupBackground: NSVisualEffectView {
     override func accessibilityPerformPress() -> Bool {
         popup?.click()
         return true
+    }
+}
+
+private extension NSView {
+    func fill(with view: NSView) {
+        view.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(view)
+        NSLayoutConstraint.activate([
+            view.topAnchor.constraint(equalTo: topAnchor), view.bottomAnchor.constraint(equalTo: bottomAnchor),
+            view.leadingAnchor.constraint(equalTo: leadingAnchor), view.trailingAnchor.constraint(equalTo: trailingAnchor),
+        ])
     }
 }
 

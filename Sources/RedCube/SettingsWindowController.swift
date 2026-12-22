@@ -7,34 +7,23 @@ import SwiftUI
 
     init(model: AppModel) { self.model = model }
 
-    func show() {
+    @objc func show() {
         let window = self.window ?? make()
         self.window = window
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
     }
 
-    private func make() -> NSWindow {
-        let texts = Texts.shared
-        let tabs = NSTabViewController()
-        tabs.tabStyle = .toolbar
-        // Each pane reports its own height and the window follows, as in system settings windows.
-        let panes: [(String, String, NSViewController)] = [
-            (texts.t("settings.targets"), "cube", NSHostingController(rootView: TargetsPane(model: model))),
-            (texts.t("settings.general"), "gearshape", NSHostingController(rootView: GeneralPane(model: model))),
-        ]
-        for (title, symbol, controller) in panes {
-            controller.title = title
-            let item = NSTabViewItem(viewController: controller)
-            item.label = title
-            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-            tabs.addTabViewItem(item)
-        }
-        let window = NSWindow(contentViewController: tabs)
-        window.styleMask = [.titled, .closable]
-        window.toolbarStyle = .preference
+    func make(page: SettingsView.Page = .general) -> NSWindow {
+        // The full-size content has to be there from the start: macOS 26 draws the glass sidebar only then.
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 680, height: 460),
+                              styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
+        window.contentViewController = NSHostingController(rootView: SettingsView(model: model, page: page))
+        window.setContentSize(NSSize(width: 680, height: 460))
+        window.contentMinSize = NSSize(width: 600, height: 400)
         window.center()
+        window.setFrameAutosaveName("Settings")
         return window
     }
 }

@@ -28,7 +28,9 @@ import RedCubeCore
         if engine.isPaused || engine.config.alertStyle != .popup {
             popup.showOutage(nil)
         } else if !down.isEmpty {
-            popup.showOutage(texts.alert(.down(down)))
+            var alert = texts.alert(.down(down))
+            alert.time = down.compactMap { engine.policy.downSince[$0.targetID] }.min().map(texts.since)
+            popup.showOutage(alert)
         } else if !engine.latest.isEmpty || engine.policy.downSince.isEmpty {
             popup.showOutage(nil)
         }

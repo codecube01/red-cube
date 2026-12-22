@@ -8,12 +8,9 @@ import RedCubeCore
 
     /// Red targets with the time they went down; a long list ends with "and N more".
     static func lines(cells: [Cell], downSince: [UUID: Date], texts: Texts) -> [Line] {
-        let format = DateFormatter()
-        format.locale = Locale(identifier: "en_US_POSIX")
-        format.dateFormat = "HH:mm"
         let all = cells.compactMap { cell in
             downSince[cell.targetID].map {
-                Line(name: texts.t("history.down", cell.name), since: texts.t("history.since", format.string(from: $0)))
+                Line(name: texts.t("history.down", cell.name), since: texts.since($0))
             }
         }
         guard all.count > limit else { return all }
@@ -51,20 +48,20 @@ import RedCubeCore
         top.spacing = 10
         top.edgeInsets = NSEdgeInsets(top: 16, left: 14, bottom: 12, right: 16)
 
-        let settings = button(#selector(openSettings))
-        settings.title = texts.t("history.settings")
-        let quit = button(#selector(quitApp))
-        quit.title = texts.t("history.quit")
         pause.target = self
         pause.action = #selector(togglePause)
         style(pause)
+        let settings = button(texts.t("history.settings"), "gearshape", #selector(openSettings))
+        let quit = button(texts.t("history.quit"), nil, #selector(quitApp))
         let footer = NSStackView()
-        footer.spacing = 16
-        footer.edgeInsets = NSEdgeInsets(top: 10, left: 14, bottom: 12, right: 16)
+        footer.spacing = 4
+        footer.edgeInsets = NSEdgeInsets(top: 8, left: 8, bottom: 8, right: 8)
         footer.setViews([pause, settings], in: .leading)
         footer.setViews([quit], in: .trailing)
 
-        let stack = NSStackView(views: [top, table.scrollView, footer])
+        let line = NSBox()
+        line.boxType = .separator
+        let stack = NSStackView(views: [top, table.scrollView, line, footer])
         stack.orientation = .vertical
         stack.spacing = 0
         for view in stack.arrangedSubviews { view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true }
@@ -73,16 +70,18 @@ import RedCubeCore
         view = stack
     }
 
-    private func button(_ action: Selector) -> NSButton {
-        let button = NSButton(title: "", target: self, action: action)
+    private func button(_ title: String, _ symbol: String?, _ action: Selector) -> NSButton {
+        let button = NSButton(title: title, target: self, action: action)
+        button.image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
         style(button)
         return button
     }
 
     private func style(_ button: NSButton) {
-        button.isBordered = false
+        button.bezelStyle = .accessoryBarAction
+        button.showsBorderOnlyWhileMouseInside = true
+        button.imagePosition = .imageLeading
         button.contentTintColor = .secondaryLabelColor
-        button.font = .systemFont(ofSize: 12)
     }
 
     override func viewWillAppear() {
@@ -105,6 +104,7 @@ import RedCubeCore
         withObservationTracking {
             showHeader()
             pause.title = texts.t(engine.isPaused ? "history.resume" : "history.pause")
+            pause.image = NSImage(systemSymbolName: engine.isPaused ? "play.fill" : "pause.fill", accessibilityDescription: nil)
             table.update(engine.history.rounds)
         } onChange: { [weak self] in
             Task { @MainActor in

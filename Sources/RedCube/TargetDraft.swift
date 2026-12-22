@@ -2,7 +2,7 @@ import Foundation
 import RedCubeCore
 
 /// Text fields of the target form.
-struct TargetDraft {
+struct TargetDraft: Equatable {
     enum Kind: CaseIterable { case url, hosts, command }
 
     var name = "", kind = Kind.url, url = "", hosts = "", command = "", proxy = "", enabled = true

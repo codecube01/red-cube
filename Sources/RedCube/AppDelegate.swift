@@ -32,8 +32,8 @@ import RedCubeCore
             return
         }
         log = EventLog(path: env["REDCUBE_LOG"])
-        NSApp.mainMenu = MainMenu.make(texts: texts)
         settings = SettingsWindowController(model: model)
+        NSApp.mainMenu = MainMenu.make(texts: texts, settings: settings)
         status = StatusController(model: model, onHistory: { popup.isSuppressed = $0 }) { [weak self] in self?.settings.show() }
 
         let notifier = model.notifier

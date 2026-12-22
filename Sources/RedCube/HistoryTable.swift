@@ -87,7 +87,7 @@ import RedCubeCore
         let round = rounds[row]
         view.show(time: timeFormat.string(from: round.finishedAt), chips: round.cells.map { cell in
             let hosts = cell.outcome.failures.map { "\($0.host): \(texts.reason($0.reason))" }
-            return (texts.cell(cell), cell.outcome.health, hosts.isEmpty ? nil : hosts.joined(separator: "\n"), widths[cell.targetID] ?? 0)
+            return (texts.cell(cell), cell.name, cell.outcome.health, hosts.isEmpty ? nil : hosts.joined(separator: "\n"), widths[cell.targetID] ?? 0)
         })
         return view
     }
@@ -108,7 +108,7 @@ import RedCubeCore
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
-    func show(time text: String, chips: [(text: String, health: Health, toolTip: String?, width: CGFloat)]) {
+    func show(time text: String, chips: [(text: String, name: String, health: Health, toolTip: String?, width: CGFloat)]) {
         time.stringValue = text
         var views = subviews.compactMap { $0 as? ChipView }
         while views.count > chips.count { views.removeLast().removeFromSuperview() }
@@ -120,7 +120,7 @@ import RedCubeCore
         var x = Self.chipsStart
         for (view, chip) in zip(views, chips) {
             view.frame = NSRect(x: x, y: 2, width: chip.width, height: HistoryTable.rowHeight - 4)
-            view.show(chip.text, chip.health)
+            view.show(chip.text, name: chip.name, chip.health)
             view.toolTip = chip.toolTip
             x += chip.width + Self.gap
         }
@@ -130,14 +130,16 @@ import RedCubeCore
 final class ChipView: NSView {
     private static let padding: CGFloat = 7
     private(set) var text = ""
+    private var name = ""
     private var health = Health.green
 
     static func width(of text: String) -> CGFloat {
         ceil((text as NSString).size(withAttributes: [.font: HistoryTable.font]).width) + padding * 2
     }
 
-    func show(_ text: String, _ health: Health) {
+    func show(_ text: String, name: String, _ health: Health) {
         self.text = text
+        self.name = name
         self.health = health
         setAccessibilityElement(true)
         setAccessibilityRole(.staticText)
@@ -145,18 +147,25 @@ final class ChipView: NSView {
         needsDisplay = true
     }
 
-    /// Healthy chips stay quiet, so a problem is the only bright spot in the list.
+    /// Healthy results are plain text with a green number, so a filled chip always means a problem.
     override func draw(_ dirtyRect: NSRect) {
-        let (fill, ink): (NSColor, NSColor) = switch health {
-        case .green: (.systemGreen.withAlphaComponent(0.14), .labelColor.withAlphaComponent(0.75))
-        case .yellow: (.systemYellow, .black)
-        case .violet: (CubeIcon.color(.violet), .white)
-        case .red: (CubeIcon.color(.red).blended(withFraction: 0.08, of: .black) ?? .systemRed, .white)
+        let line = NSMutableAttributedString(string: text, attributes: [.font: HistoryTable.font])
+        let whole = NSRange(location: 0, length: line.length)
+        let nameRange = NSRange(location: 0, length: min((name as NSString).length, line.length))
+        let fill: NSColor? = switch health {
+        case .green: nil
+        case .yellow: CubeIcon.color(.yellow)
+        case .violet: CubeIcon.color(.violet)
+        case .red: CubeIcon.color(.red)
         }
-        fill.setFill()
-        NSBezierPath(roundedRect: bounds, xRadius: 5, yRadius: 5).fill()
-        let attributes: [NSAttributedString.Key: Any] = [.font: HistoryTable.font, .foregroundColor: ink]
-        let height = (text as NSString).size(withAttributes: attributes).height
-        (text as NSString).draw(at: NSPoint(x: Self.padding, y: (bounds.height - height) / 2), withAttributes: attributes)
+        if let fill {
+            fill.setFill()
+            NSBezierPath(roundedRect: bounds, xRadius: 5, yRadius: 5).fill()
+            line.addAttribute(.foregroundColor, value: health == .yellow ? NSColor.black : .white, range: whole)
+        } else {
+            line.addAttribute(.foregroundColor, value: NSColor.systemGreen, range: whole)
+            line.addAttribute(.foregroundColor, value: NSColor.secondaryLabelColor, range: nameRange)
+        }
+        line.draw(at: NSPoint(x: Self.padding, y: (bounds.height - line.size().height) / 2))
     }
 }

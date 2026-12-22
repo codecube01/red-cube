@@ -3,7 +3,7 @@ import RedCubeCore
 
 /// All words the user sees. Keys are read from Localizable.strings of the given bundle.
 @MainActor struct Texts {
-    struct Alert: Equatable { let title: String; let body: String; var health: Health? = nil; var isOutage = false }
+    struct Alert: Equatable { let title: String; let body: String; var health: Health? = nil; var isOutage = false; var time: String? = nil }
 
     static var shared = Texts(bundle: .main)
     let bundle: Bundle
@@ -66,6 +66,27 @@ import RedCubeCore
             }
         }
         return problems.isEmpty ? t("status.allUp") : problems.joined(separator: "\n")
+    }
+
+    /// One line about a target for its settings page.
+    func state(_ model: AppModel, _ target: Target) -> String {
+        if !target.enabled { return t("state.off") }
+        if model.engine.isPaused { return t("status.paused") }
+        guard let cell = model.cell(of: target) else { return t("status.checking") }
+        let hosts = count(cell.outcome).map { t("state.hosts", $0) }
+        return switch cell.outcome.health {
+        case .green, .yellow: [t("state.ms", cell.outcome.ms ?? 0), hosts].compactMap { $0 }.joined(separator: ", ")
+        case .violet: hosts ?? ""
+        case .red: t("state.down", cell.outcome.reason.map(reason) ?? "")
+        }
+    }
+
+    /// "since 15:42", in the 24-hour form of the history.
+    func since(_ date: Date) -> String {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "HH:mm"
+        return t("history.since", format.string(from: date))
     }
 
     func error(_ error: any Error) -> String {

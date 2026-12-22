@@ -70,14 +70,15 @@ public struct Config: Sendable {
         try targets.forEach { try $0.validate() }
     }
 
-    /// Targets with unchanged content keep their ids, so their alert state survives an edit elsewhere.
+    /// Targets known by id keep it, also after an edit. Others, for example imported ones, take over
+    /// the ids of old targets with the same content.
     public func adoptingIDs(from old: Config) -> Config {
-        var free = old.targets
+        let known = Set(old.targets.map(\.id))
+        let claimed = Set(targets.map(\.id)).intersection(known)
+        var free = old.targets.filter { !claimed.contains($0.id) }
         var copy = self
         copy.targets = targets.map { target in
-            // Prefer the same id: two identical targets must not swap their states.
-            guard let index = free.firstIndex(where: { $0.id == target.id && $0.sameContent(as: target) })
-                ?? free.firstIndex(where: { $0.sameContent(as: target) }) else { return target.withNewID() }
+            guard !known.contains(target.id), let index = free.firstIndex(where: { $0.sameContent(as: target) }) else { return target }
             return free.remove(at: index)
         }
         return copy

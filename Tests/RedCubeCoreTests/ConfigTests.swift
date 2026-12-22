@@ -133,16 +133,17 @@ private func json(target: String) -> String {
         #expect(throws: ConfigError.malformed) { try decode(json(target: #"{"name":"a","type":"ping"}"#)) }
     }
 
-    @Test func adoptsIDsOfUnchangedTargets() {
+    @Test func targetsKeepTheirIDs() {
         let a = Target(name: "a", kind: .url("https://ya.ru"))
         let b = Target(name: "b", kind: .url("https://example.com"))
         let old = Config(intervalSeconds: 10, slowThresholdMs: 1500, targets: [a, b, a.withNewID()])
         var edited = b
         edited.name = "b2"
-        let new = Config(intervalSeconds: 10, slowThresholdMs: 1500, targets: [edited, a.withNewID(), a.withNewID()])
+        // An edited target keeps its id; imported ones take the ids of equal targets that are still free.
+        let new = Config(intervalSeconds: 10, slowThresholdMs: 1500, targets: [edited, a.withNewID(), a.withNewID(), a.withNewID()])
             .adoptingIDs(from: old)
-        #expect(new.targets[0].id != b.id)
-        #expect(Set(new.targets[1...].map(\.id)) == Set([old.targets[0].id, old.targets[2].id]))
-        #expect(Set(new.targets.map(\.id)).count == 3)
+        #expect(new.targets[0].id == b.id)
+        #expect(Set(new.targets[1...2].map(\.id)) == Set([old.targets[0].id, old.targets[2].id]))
+        #expect(Set(new.targets.map(\.id)).count == 4)
     }
 }
