@@ -28,3 +28,61 @@
 "history.resume" = "Resume";
 "history.settings" = "Settings…";
 "history.quit" = "Quit";
+
+/* Settings */
+"settings.title" = "RedCube Settings";
+"settings.targets" = "Targets";
+"settings.general" = "General";
+"settings.add" = "Add";
+"settings.edit" = "Edit";
+"settings.delete" = "Delete";
+"settings.delete.question" = "Delete the target “%@”?";
+"settings.cancel" = "Cancel";
+"settings.save" = "Save";
+"settings.apply" = "Apply";
+"settings.name" = "Name";
+"settings.kind" = "Type";
+"settings.kind.url" = "Address";
+"settings.kind.hosts" = "Host list";
+"settings.kind.command" = "Command";
+"settings.url" = "Address";
+"settings.hosts" = "Hosts, one per line";
+"settings.command" = "Command that prints hosts";
+"settings.command.hint" = "Use a full path: PATH here differs from your terminal. Runs every 5 minutes, for 10 s at most.";
+"settings.proxy" = "Proxy (optional)";
+"settings.interval" = "Interval, s";
+"settings.threshold" = "Slow from, ms";
+"settings.login" = "Start at login";
+"settings.login.approve" = "Allow RedCube in System Settings: General → Login Items.";
+"settings.denied" = "Notifications are off, so you will not hear about outages.";
+"settings.openSystem" = "Open System Settings";
+"settings.corrupt" = "The settings were damaged, default targets are loaded. The old file: %@";
+"settings.import" = "Import…";
+"settings.export" = "Export…";
+"settings.import.title" = "This file contains commands";
+"settings.import.text" = "RedCube will run them regularly on your behalf. Import only if you trust every one.";
+"settings.import.confirm" = "Import and Run";
+"settings.failed" = "Something went wrong";
+
+/* Errors */
+"error.emptyName" = "Enter a name";
+"error.badURL" = "An address with http:// or https:// is needed: %@";
+"error.badProxy" = "Proxy: http, https, socks5 or socks5h, for example socks5h://127.0.0.1:1080";
+"error.badInterval" = "The interval is 5 to 3600 s";
+"error.badThreshold" = "The threshold must be above 0 ms";
+"error.noHosts" = "Enter hosts or a command";
+"error.badVersion" = "This file version is not supported: %d";
+"error.malformed" = "This is not a RedCube settings file, or it is damaged";
+"error.command.timeout" = "The command took longer than 10 s";
+"error.command.exit" = "The command failed with code %d";
+"error.command.empty" = "The command printed no hosts";
+
+/* Menu */
+"menu.edit" = "Edit";
+"menu.undo" = "Undo";
+"menu.redo" = "Redo";
+"menu.cut" = "Cut";
+"menu.copy" = "Copy";
+"menu.paste" = "Paste";
+"menu.selectAll" = "Select All";
+"menu.close" = "Close";

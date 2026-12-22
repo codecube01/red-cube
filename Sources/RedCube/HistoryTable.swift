@@ -3,7 +3,7 @@ import RedCubeCore
 
 /// One round per row, newest on top. Chips of the same target are equally wide, so columns line up.
 @MainActor final class HistoryTable: NSObject, NSTableViewDataSource, NSTableViewDelegate {
-    static let font = NSFont.monospacedSystemFont(ofSize: 11, weight: .medium)
+    static let font = NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
     static let rowHeight: CGFloat = 22
 
     let scrollView = NSScrollView()
@@ -89,15 +89,15 @@ import RedCubeCore
 }
 
 @MainActor private final class RoundView: NSView {
-    static let gap: CGFloat = 5
-    static let chipsStart: CGFloat = 76
+    static let gap: CGFloat = 4
+    static let chipsStart: CGFloat = 82
     private let time = NSTextField(labelWithString: "")
 
     init() {
         super.init(frame: .zero)
         time.font = HistoryTable.font
-        time.textColor = .secondaryLabelColor
-        time.frame = NSRect(x: 8, y: 4, width: Self.chipsStart - 10, height: 14)
+        time.textColor = .tertiaryLabelColor
+        time.frame = NSRect(x: 14, y: 4, width: Self.chipsStart - 16, height: 14)
         addSubview(time)
     }
 
@@ -140,12 +140,17 @@ final class ChipView: NSView {
         needsDisplay = true
     }
 
+    /// Healthy chips stay quiet, so a problem is the only bright spot in the list.
     override func draw(_ dirtyRect: NSRect) {
-        let base = CubeIcon.color(health)
-        let isYellow = health == .yellow
-        (isYellow ? base : base.blended(withFraction: 0.22, of: .black) ?? base).setFill()
-        NSBezierPath(roundedRect: bounds, xRadius: 4, yRadius: 4).fill()
-        let attributes: [NSAttributedString.Key: Any] = [.font: HistoryTable.font, .foregroundColor: isYellow ? NSColor.black : .white]
+        let (fill, ink): (NSColor, NSColor) = switch health {
+        case .green: (.systemGreen.withAlphaComponent(0.14), .labelColor.withAlphaComponent(0.75))
+        case .yellow: (.systemYellow, .black)
+        case .violet: (CubeIcon.color(.violet), .white)
+        case .red: (CubeIcon.color(.red).blended(withFraction: 0.08, of: .black) ?? .systemRed, .white)
+        }
+        fill.setFill()
+        NSBezierPath(roundedRect: bounds, xRadius: 5, yRadius: 5).fill()
+        let attributes: [NSAttributedString.Key: Any] = [.font: HistoryTable.font, .foregroundColor: ink]
         let height = (text as NSString).size(withAttributes: attributes).height
         (text as NSString).draw(at: NSPoint(x: Self.padding, y: (bounds.height - height) / 2), withAttributes: attributes)
     }

@@ -5,7 +5,7 @@ import RedCubeCore
 @MainActor struct Texts {
     struct Alert: Equatable { let title: String; let body: String }
 
-    static let shared = Texts(bundle: .main)
+    static var shared = Texts(bundle: .main)
     let bundle: Bundle
 
     func t(_ key: String, _ args: any CVarArg...) -> String {
@@ -65,6 +65,28 @@ import RedCubeCore
             }
         }
         return problems.isEmpty ? t("status.allUp") : problems.joined(separator: "\n")
+    }
+
+    func error(_ error: any Error) -> String {
+        guard let error = error as? ConfigError else { return error.localizedDescription }
+        return switch error {
+        case .emptyName: t("error.emptyName")
+        case .badURL(let url): t("error.badURL", url)
+        case .badProxy: t("error.badProxy")
+        case .badInterval: t("error.badInterval")
+        case .badThreshold: t("error.badThreshold")
+        case .noHosts: t("error.noHosts")
+        case .badVersion(let version): t("error.badVersion", version)
+        case .malformed: t("error.malformed")
+        }
+    }
+
+    func commandError(_ error: CommandError) -> String {
+        switch error {
+        case .timeout: t("error.command.timeout")
+        case .exit(let code): t("error.command.exit", code)
+        case .empty: t("error.command.empty")
+        }
     }
 
     private func count(_ o: Outcome) -> String? {

@@ -28,3 +28,61 @@
 "history.resume" = "Продолжить";
 "history.settings" = "Настройки…";
 "history.quit" = "Выход";
+
+/* Settings */
+"settings.title" = "Настройки RedCube";
+"settings.targets" = "Цели";
+"settings.general" = "Общие";
+"settings.add" = "Добавить";
+"settings.edit" = "Изменить";
+"settings.delete" = "Удалить";
+"settings.delete.question" = "Удалить цель «%@»?";
+"settings.cancel" = "Отмена";
+"settings.save" = "Сохранить";
+"settings.apply" = "Применить";
+"settings.name" = "Имя";
+"settings.kind" = "Тип";
+"settings.kind.url" = "Адрес";
+"settings.kind.hosts" = "Список хостов";
+"settings.kind.command" = "Команда";
+"settings.url" = "Адрес";
+"settings.hosts" = "Хосты, по одному на строку";
+"settings.command" = "Команда, которая печатает хосты";
+"settings.command.hint" = "Укажите полный путь: PATH здесь не такой, как в терминале. Запускается раз в 5 минут, не дольше 10 с.";
+"settings.proxy" = "Прокси (необязательно)";
+"settings.interval" = "Интервал, с";
+"settings.threshold" = "Медленно от, мс";
+"settings.login" = "Запускать при входе в систему";
+"settings.login.approve" = "Разрешите RedCube в системных настройках: Основные → Объекты входа.";
+"settings.denied" = "Уведомления запрещены, о падениях вы не узнаете.";
+"settings.openSystem" = "Открыть системные настройки";
+"settings.corrupt" = "Настройки были повреждены, загружены цели по умолчанию. Старый файл: %@";
+"settings.import" = "Импорт…";
+"settings.export" = "Экспорт…";
+"settings.import.title" = "В файле есть команды";
+"settings.import.text" = "RedCube будет регулярно запускать их от вашего имени. Импортируйте, только если доверяете каждой.";
+"settings.import.confirm" = "Импортировать и выполнять";
+"settings.failed" = "Не получилось";
+
+/* Errors */
+"error.emptyName" = "Введите имя";
+"error.badURL" = "Нужен адрес с http:// или https://: %@";
+"error.badProxy" = "Прокси: http, https, socks5 или socks5h, например socks5h://127.0.0.1:1080";
+"error.badInterval" = "Интервал от 5 до 3600 с";
+"error.badThreshold" = "Порог должен быть больше 0 мс";
+"error.noHosts" = "Укажите хосты или команду";
+"error.badVersion" = "Версия файла не поддерживается: %d";
+"error.malformed" = "Это не файл настроек RedCube или он повреждён";
+"error.command.timeout" = "Команда не уложилась в 10 с";
+"error.command.exit" = "Команда завершилась с кодом %d";
+"error.command.empty" = "Команда не вывела ни одного хоста";
+
+/* Menu */
+"menu.edit" = "Правка";
+"menu.undo" = "Отменить";
+"menu.redo" = "Повторить";
+"menu.cut" = "Вырезать";
+"menu.copy" = "Скопировать";
+"menu.paste" = "Вставить";
+"menu.selectAll" = "Выбрать все";
+"menu.close" = "Закрыть";

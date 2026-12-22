@@ -8,13 +8,14 @@ import RedCubeCore
     let notifier: any Notifier
     @ObservationIgnored let store: ConfigStore
     let corruptBackup: URL?
+    @ObservationIgnored private var pendingImport: Config?
 
-    init(store: ConfigStore, runner: ProcessRunner, notifier: any Notifier) throws {
+    init(store: ConfigStore, runner: ProcessRunner, notifier: any Notifier, deps: EngineDeps? = nil) throws {
         self.store = store
         self.notifier = notifier
         let loaded = try store.load()
         corruptBackup = loaded.corruptBackup
-        engine = Engine(config: loaded.config, deps: .live(runner))
+        engine = Engine(config: loaded.config, deps: deps ?? .live(runner))
     }
 
     /// The file goes first: if it cannot be written, the running config stays as it was.
@@ -23,4 +24,26 @@ import RedCubeCore
         try store.save(config)
         engine.apply(config)
     }
+
+    enum ImportResult: Equatable { case applied, needsConfirmation(commands: [String]) }
+
+    /// A file with commands changes nothing until `confirmImport`.
+    func importConfig(_ data: Data) throws -> ImportResult {
+        let config = try ConfigStore.decode(data)
+        try config.validate()
+        guard config.commands.isEmpty else {
+            pendingImport = config
+            return .needsConfirmation(commands: config.commands)
+        }
+        try save(config)
+        return .applied
+    }
+
+    func confirmImport() throws {
+        guard let config = pendingImport else { throw ConfigError.malformed }
+        pendingImport = nil
+        try save(config)
+    }
+
+    func cancelImport() { pendingImport = nil }
 }

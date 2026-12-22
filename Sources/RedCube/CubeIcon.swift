@@ -1,7 +1,7 @@
 import AppKit
 import RedCubeCore
 
-/// An isometric cube. Mid-tone colors and a dark edge keep it readable on light and dark menu bars.
+/// An isometric cube. Mid-tone colors keep it readable on light and dark menu bars.
 enum CubeIcon {
     static func color(_ health: Health?) -> NSColor {
         switch health {
@@ -33,29 +33,38 @@ enum CubeIcon {
             path.lineJoinStyle = .round
             return path
         }
-        let top = p(9, 17), upLeft = p(2, 13), upRight = p(16, 13), center = p(9, 9)
-        let downLeft = p(2, 5), downRight = p(16, 5), bottom = p(9, 1)
+        let top = p(9, 16.4), upLeft = p(2.6, 12.7), upRight = p(15.4, 12.7), center = p(9, 9)
+        let downLeft = p(2.6, 5.3), downRight = p(15.4, 5.3), bottom = p(9, 1.6)
         let base = color(health)
-        let light = base.blended(withFraction: 0.35, of: .white) ?? base
-        let dark = base.blended(withFraction: 0.28, of: .black) ?? base
+        let light = base.blended(withFraction: 0.38, of: .white) ?? base
+        let dark = base.blended(withFraction: 0.26, of: .black) ?? base
+
+        // Soft corners: the outline is inset and widened back with a round join.
+        let shape = path([top, upRight, downRight, bottom, downLeft, upLeft])
+        shape.lineWidth = 1.4 * s
+        shape.lineJoinStyle = .round
 
         if health == .red {
             // A different shape, not only a color: one flat face with an exclamation mark cut out.
-            base.setFill()
-            path([top, upRight, downRight, bottom, downLeft, upLeft]).fill()
+            base.set()
+            shape.fill()
+            shape.stroke()
             NSColor.white.setFill()
             NSBezierPath(roundedRect: NSRect(origin: p(7.9, 7.4), size: NSSize(width: 2.2 * s, height: 6.4 * s)), xRadius: 1.1 * s, yRadius: 1.1 * s).fill()
             NSBezierPath(ovalIn: NSRect(origin: p(7.8, 3.9), size: NSSize(width: 2.4 * s, height: 2.4 * s))).fill()
         } else {
-            for (color, points) in [(light, [top, upRight, center, upLeft]), (base, [upLeft, center, bottom, downLeft]),
-                                    (dark, [upRight, downRight, bottom, center])] {
-                color.setFill()
-                path(points).fill()
+            // Each face paints its own part of the rounded edge.
+            let far: CGFloat = 40
+            for (color, zone) in [(light, [upLeft, center, upRight, p(18 + far, 13 + far), p(-far, 13 + far)]),
+                                  (base, [upLeft, center, p(9, -far), p(-far, -far), p(-far, 13 + far / 2)]),
+                                  (dark, [upRight, center, p(9, -far), p(18 + far, -far), p(18 + far, 13 + far / 2)])] {
+                NSGraphicsContext.saveGraphicsState()
+                path(zone).addClip()
+                color.set()
+                shape.fill()
+                shape.stroke()
+                NSGraphicsContext.restoreGraphicsState()
             }
         }
-        let outline = path([top, upRight, downRight, bottom, downLeft, upLeft])
-        outline.lineWidth = 0.8 * s
-        dark.setStroke()
-        outline.stroke()
     }
 }

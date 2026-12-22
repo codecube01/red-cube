@@ -27,6 +27,7 @@ import RedCubeCore
     private let onSettings: () -> Void
     private let texts = Texts.shared
     private let table = HistoryTable(texts: .shared)
+    private let cube = NSImageView()
     private let header = NSStackView()
     private let pause = NSButton()
     private var isShown = false
@@ -42,24 +43,28 @@ import RedCubeCore
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
     override func loadView() {
+        cube.setContentHuggingPriority(.required, for: .horizontal)
         header.orientation = .vertical
         header.alignment = .leading
-        header.spacing = 4
-        header.edgeInsets = NSEdgeInsets(top: 10, left: 12, bottom: 8, right: 12)
+        header.spacing = 3
+        let top = NSStackView(views: [cube, header])
+        top.spacing = 10
+        top.edgeInsets = NSEdgeInsets(top: 16, left: 14, bottom: 12, right: 16)
 
-        let settings = NSButton(title: texts.t("history.settings"), target: self, action: #selector(openSettings))
-        let quit = NSButton(title: texts.t("history.quit"), target: NSApp, action: #selector(NSApplication.terminate(_:)))
+        let settings = button(#selector(openSettings))
+        settings.title = texts.t("history.settings")
+        let quit = button(#selector(quitApp))
+        quit.title = texts.t("history.quit")
         pause.target = self
         pause.action = #selector(togglePause)
-        for button in [pause, settings, quit] { button.bezelStyle = .accessoryBarAction }
+        style(pause)
         let footer = NSStackView()
-        footer.edgeInsets = NSEdgeInsets(top: 6, left: 10, bottom: 8, right: 10)
+        footer.spacing = 16
+        footer.edgeInsets = NSEdgeInsets(top: 10, left: 14, bottom: 12, right: 16)
         footer.setViews([pause, settings], in: .leading)
         footer.setViews([quit], in: .trailing)
 
-        let lines = [NSBox(), NSBox()]
-        lines.forEach { $0.boxType = .separator }
-        let stack = NSStackView(views: [header, lines[0], table.scrollView, lines[1], footer])
+        let stack = NSStackView(views: [top, table.scrollView, footer])
         stack.orientation = .vertical
         stack.spacing = 0
         for view in stack.arrangedSubviews { view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true }
@@ -68,11 +73,23 @@ import RedCubeCore
         view = stack
     }
 
+    private func button(_ action: Selector) -> NSButton {
+        let button = NSButton(title: "", target: self, action: action)
+        style(button)
+        return button
+    }
+
+    private func style(_ button: NSButton) {
+        button.isBordered = false
+        button.contentTintColor = .secondaryLabelColor
+        button.font = .systemFont(ofSize: 12)
+    }
+
     override func viewWillAppear() {
         super.viewWillAppear()
         isShown = true
         refresh()
-        preferredContentSize = NSSize(width: min(max(table.contentWidth + 16, 380), 900), height: 380)
+        preferredContentSize = NSSize(width: min(max(table.contentWidth + 14, 340), 900), height: 380)
     }
 
     override func viewDidDisappear() {
@@ -97,30 +114,35 @@ import RedCubeCore
     }
 
     private func showHeader() {
+        cube.image = CubeIcon.image(engine.iconHealth, size: 28)
         header.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let down = engine.isPaused ? [] : HistoryHeader.lines(cells: engine.latest, downSince: engine.policy.downSince, texts: texts)
-        if down.isEmpty {
-            // Yellow and violet are not outages: the header names only what is down.
-            let upText = engine.latest.isEmpty || engine.isPaused ? texts.summary(engine) : texts.t("status.allUp")
-            header.addArrangedSubview(line(upText, "", engine.iconHealth == nil ? nil : .green))
-        }
-        for item in down { header.addArrangedSubview(line(item.name, item.since, .red)) }
+        for item in down { header.addArrangedSubview(line(item.name, item.since)) }
+        guard down.isEmpty else { return }
+        let summary = texts.summary(engine)
+        guard engine.iconHealth != nil, engine.iconHealth != .green else { return header.addArrangedSubview(line(summary, "")) }
+        // Slow or partial targets are not outages, but the violet or yellow cube needs an explanation.
+        header.addArrangedSubview(line(texts.t("status.allUp"), ""))
+        header.addArrangedSubview(line("", summary.replacingOccurrences(of: "\n", with: ", ")))
     }
 
-    private func line(_ text: String, _ since: String, _ health: Health?) -> NSView {
-        let dot = NSTextField(labelWithString: "●")
-        dot.textColor = CubeIcon.color(health)
+    private func line(_ text: String, _ detail: String) -> NSView {
         let label = NSTextField(labelWithString: text)
         label.font = .systemFont(ofSize: 13, weight: .semibold)
-        label.lineBreakMode = .byTruncatingTail
-        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let time = NSTextField(labelWithString: since)
-        time.textColor = .secondaryLabelColor
-        let row = NSStackView(views: [dot, label, time])
+        let more = NSTextField(labelWithString: detail)
+        more.font = .systemFont(ofSize: 11)
+        more.textColor = .secondaryLabelColor
+        for field in [label, more] {
+            field.lineBreakMode = .byTruncatingTail
+            field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        }
+        let row = NSStackView(views: [label, more].filter { !$0.stringValue.isEmpty })
+        row.alignment = .firstBaseline
         row.spacing = 6
         return row
     }
 
+    @objc private func quitApp() { NSApp.terminate(nil) }
     @objc private func togglePause() { engine.isPaused ? engine.resume() : engine.pause() }
     @objc private func openSettings() { onSettings() }
 }

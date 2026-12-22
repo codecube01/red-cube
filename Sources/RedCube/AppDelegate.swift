@@ -5,6 +5,7 @@ import RedCubeCore
     private let runner = ProcessRunner()
     private var model: AppModel!
     private var status: StatusController!
+    private var settings: SettingsWindowController!
     private var log: EventLog?
     private var signals: [any DispatchSourceSignal] = []
 
@@ -25,7 +26,9 @@ import RedCubeCore
             return
         }
         log = EventLog(path: env["REDCUBE_LOG"])
-        status = StatusController(model: model) { }
+        NSApp.mainMenu = MainMenu.make(texts: texts)
+        settings = SettingsWindowController(model: model)
+        status = StatusController(model: model) { [weak self] in self?.settings.show() }
 
         let notifier = model.notifier
         notifier.onClick = { [weak self] in self?.status.showHistory() }

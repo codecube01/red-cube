@@ -99,14 +99,4 @@ private func round(_ i: Int, gitName: String = "git") -> Round {
         #expect(lines.count == 6)
         #expect(lines.last?.name == "и ещё 4")
     }
-
-    /// Set REDCUBE_HISTORY_SHEET=<file.png> to look at the list.
-    @Test func historySheet() throws {
-        guard let path = ProcessInfo.processInfo.environment["REDCUBE_HISTORY_SHEET"] else { return }
-        show((0..<40).reversed().map { round($0) })
-        let view = try #require(window.contentView)
-        let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: bitmap)
-        try bitmap.representation(using: .png, properties: [:])?.write(to: URL(filePath: path))
-    }
 }
