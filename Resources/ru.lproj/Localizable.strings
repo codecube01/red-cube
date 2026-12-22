@@ -1,1 +1,21 @@
-"app.name" = "RedCube";
+/* Reasons */
+"reason.proxy" = "прокси";
+"reason.noConnection" = "нет связи";
+"reason.noHosts" = "не получен список хостов";
+
+/* Notifications */
+"alert.down.one" = "%@ не отвечает";
+"alert.down.many" = "Не отвечают: %d";
+"alert.up.one" = "%@ снова отвечает";
+"alert.up.partial" = "%@ отвечает частично, %@";
+"alert.up.many" = "Снова отвечают: %d";
+"alert.corrupt.title" = "Настройки повреждены";
+"alert.corrupt.body" = "Загружены цели по умолчанию. Старый файл сохранён: %@";
+"alert.unreadable.title" = "Не удалось прочитать настройки";
+
+/* Status */
+"status.allUp" = "Всё отвечает";
+"status.paused" = "Пауза";
+"status.noTargets" = "Нет целей";
+"status.checking" = "Проверяю…";
+"status.slow" = "%@: %d мс";

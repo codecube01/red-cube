@@ -8,5 +8,6 @@ let package = Package(
         .target(name: "RedCubeCore"),
         .executableTarget(name: "RedCube", dependencies: ["RedCubeCore"]),
         .testTarget(name: "RedCubeCoreTests", dependencies: ["RedCubeCore"]),
+        .testTarget(name: "RedCubeTests", dependencies: ["RedCube", "RedCubeCore"]),
     ]
 )

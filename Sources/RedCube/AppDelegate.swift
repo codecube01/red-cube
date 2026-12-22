@@ -1,0 +1,76 @@
+import AppKit
+import RedCubeCore
+
+@MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let runner = ProcessRunner()
+    private var model: AppModel!
+    private var status: StatusController!
+    private var log: EventLog?
+    private var signals: [any DispatchSourceSignal] = []
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let env = ProcessInfo.processInfo.environment
+        let directory = env["REDCUBE_CONFIG_DIR"].map { URL(filePath: $0) }
+            ?? URL.applicationSupportDirectory.appending(path: "RedCube")
+        let texts = Texts.shared
+        do {
+            model = try AppModel(store: ConfigStore(directory: directory), runner: runner, notifier: SystemNotifier())
+        } catch {
+            // Going on with defaults could later overwrite a file that is only unreadable now.
+            let alert = NSAlert()
+            alert.messageText = texts.t("alert.unreadable.title")
+            alert.informativeText = error.localizedDescription
+            alert.runModal()
+            NSApp.terminate(nil)
+            return
+        }
+        log = EventLog(path: env["REDCUBE_LOG"])
+        status = StatusController(model: model)
+
+        let notifier = model.notifier
+        notifier.onClick = { [weak self] in self?.status.showHistory() }
+        notifier.requestPermission()
+        if let backup = model.corruptBackup {
+            notifier.send(title: texts.t("alert.corrupt.title"), body: texts.t("alert.corrupt.body", backup.lastPathComponent))
+        }
+
+        let engine = model.engine
+        engine.onRound = { [weak self] in self?.log?.round($0) }
+        engine.onAlert = { [weak self] events in
+            for event in events {
+                let alert = texts.alert(event)
+                notifier.send(title: alert.title, body: alert.body)
+                self?.log?.alert(alert)
+            }
+        }
+        watchSleep(engine)
+        quitOnSignals()
+        engine.start()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        model?.engine.stop()
+        runner.killAll()
+    }
+
+    private func watchSleep(_ engine: Engine) {
+        let center = NSWorkspace.shared.notificationCenter
+        center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { engine.systemWillSleep() }
+        }
+        center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { engine.systemDidWake() }
+        }
+    }
+
+    /// `kill` and Ctrl+C take the same path as Quit, so no curl is left behind.
+    private func quitOnSignals() {
+        signals = [SIGTERM, SIGINT].map { number in
+            signal(number, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
+            source.setEventHandler { MainActor.assumeIsolated { NSApp.terminate(nil) } }
+            source.resume()
+            return source
+        }
+    }
+}

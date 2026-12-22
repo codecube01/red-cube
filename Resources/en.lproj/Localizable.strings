@@ -1,1 +1,21 @@
-"app.name" = "RedCube";
+/* Reasons */
+"reason.proxy" = "proxy";
+"reason.noConnection" = "no connection";
+"reason.noHosts" = "no host list";
+
+/* Notifications */
+"alert.down.one" = "%@ is not responding";
+"alert.down.many" = "Not responding: %d";
+"alert.up.one" = "%@ is back";
+"alert.up.partial" = "%@ is partly back, %@";
+"alert.up.many" = "Back up: %d";
+"alert.corrupt.title" = "Settings are damaged";
+"alert.corrupt.body" = "Default targets are loaded. The old file is kept: %@";
+"alert.unreadable.title" = "Cannot read the settings";
+
+/* Status */
+"status.allUp" = "Everything responds";
+"status.paused" = "Paused";
+"status.noTargets" = "No targets";
+"status.checking" = "Checking…";
+"status.slow" = "%@: %d ms";

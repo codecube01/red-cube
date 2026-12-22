@@ -3,6 +3,9 @@ import UserNotifications
 
 @MainActor protocol Notifier: AnyObject {
     var onClick: (() -> Void)? { get set }
+    /// Shows the system prompt once; macOS remembers the answer.
+    func requestPermission()
+    func isAllowed() async -> Bool
     func send(title: String, body: String)
 }
 
@@ -15,6 +18,15 @@ import UserNotifications
         center.delegate = self
     }
 
+    func requestPermission() {
+        Task { _ = try? await center.requestAuthorization(options: [.alert, .sound]) }
+    }
+
+    func isAllowed() async -> Bool {
+        let status = await center.notificationSettings().authorizationStatus
+        return status == .authorized || status == .provisional
+    }
+
     func send(title: String, body: String) {
         let content = UNMutableNotificationContent()
         content.title = title
@@ -22,14 +34,9 @@ import UserNotifications
         content.sound = .default
         let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
         Task {
-            // The first call shows the system prompt; later calls return the stored answer.
-            do {
-                let granted = try await center.requestAuthorization(options: [.alert, .sound])
-                if granted { try await center.add(request) }
-                NSLog("RedCube notification: granted=%d", granted ? 1 : 0)
-            } catch {
-                NSLog("RedCube notification failed: %@", String(describing: error))
-            }
+            // Also waits for the answer when an outage comes before the user has replied to the prompt.
+            guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return }
+            try? await center.add(request)
         }
     }
 
