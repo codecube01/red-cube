@@ -76,8 +76,8 @@ private func json(target: String) -> String {
         try c.validate()
         #expect(c.intervalSeconds == 10)
         #expect(c.slowThresholdMs == 1500)
-        #expect(c.targets.map(\.kind) == [.url("https://ya.ru"), .url("https://www.facebook.com")])
-        #expect(c.targets.map(\.name) == ["ya", "fb"])
+        #expect(c.targets.map(\.kind) == [.url("https://www.google.com")])
+        #expect(c.targets.map(\.name) == ["google"])
     }
 
     @Test(arguments: ["", "  \n"])

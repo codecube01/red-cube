@@ -12,7 +12,7 @@ import Testing
     @Test func missingFileGivesDefaults() throws {
         let loaded = try store.load()
         #expect(loaded.corruptBackup == nil)
-        #expect(loaded.config.targets.map(\.name) == ["ya", "fb"])
+        #expect(loaded.config.targets.map(\.name) == ["google"])
     }
 
     @Test func savesAndLoads() throws {
@@ -37,7 +37,7 @@ import Testing
             let backup = try #require(loaded.corruptBackup)
             #expect(try Data(contentsOf: backup) == Data(text.utf8))
             #expect(backup.lastPathComponent.wholeMatch(of: /config\.corrupt-\d{8}-\d{6}(-\d+)?\.json/) != nil)
-            #expect(loaded.config.targets.map(\.name) == ["ya", "fb"])
+            #expect(loaded.config.targets.map(\.name) == ["google"])
         }
         #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path).count == 2)
     }

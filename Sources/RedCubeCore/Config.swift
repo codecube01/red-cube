@@ -54,8 +54,7 @@ public struct Config: Sendable {
 
     public static var `default`: Config {
         Config(intervalSeconds: 10, slowThresholdMs: 1500, targets: [
-            Target(name: "ya", kind: .url("https://ya.ru")),
-            Target(name: "fb", kind: .url("https://www.facebook.com")),
+            Target(name: "google", kind: .url("https://www.google.com")),
         ])
     }
 

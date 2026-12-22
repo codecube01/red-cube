@@ -87,7 +87,7 @@ import Testing
         config.targets = [Target(name: "g", kind: .command("touch x")), Target(name: "off", enabled: false, kind: .command("touch y"))]
         let data = try ConfigStore.encode(config)
         #expect(try model.importConfig(data) == .needsConfirmation(commands: ["touch x", "touch y"]))
-        #expect(model.engine.config.targets.map(\.name) == ["ya", "fb"])
+        #expect(model.engine.config.targets.map(\.name) == ["google"])
         try model.confirmImport()
         #expect(model.engine.config.targets.map(\.name) == ["g", "off"])
         #expect(throws: ConfigError.malformed) { try model.confirmImport() }
@@ -101,7 +101,7 @@ import Testing
         _ = try model.importConfig(try ConfigStore.encode(config))
         model.cancelImport()
         #expect(throws: ConfigError.malformed) { try model.confirmImport() }
-        #expect(model.engine.config.targets.map(\.name) == ["ya", "fb"])
+        #expect(model.engine.config.targets.map(\.name) == ["google"])
     }
 
     @Test func importWithoutCommandsAppliesAtOnce() throws {
