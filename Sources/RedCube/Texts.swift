@@ -3,7 +3,7 @@ import RedCubeCore
 
 /// All words the user sees. Keys are read from Localizable.strings of the given bundle.
 @MainActor struct Texts {
-    struct Alert: Equatable { let title: String; let body: String; var health: Health? = nil }
+    struct Alert: Equatable { let title: String; let body: String; var health: Health? = nil; var isOutage = false }
 
     static var shared = Texts(bundle: .main)
     let bundle: Bundle
@@ -36,10 +36,10 @@ import RedCubeCore
         switch event {
         case .down(let cells):
             if cells.count == 1 {
-                return Alert(title: t("alert.down.one", cells[0].name), body: cells[0].outcome.reason.map(reason) ?? "", health: .red)
+                return Alert(title: t("alert.down.one", cells[0].name), body: cells[0].outcome.reason.map(reason) ?? "", health: .red, isOutage: true)
             }
             let list = cells.map { "\($0.name) (\($0.outcome.reason.map(reason) ?? "?"))" }
-            return Alert(title: t("alert.down.many", cells.count), body: list.joined(separator: ", "), health: .red)
+            return Alert(title: t("alert.down.many", cells.count), body: list.joined(separator: ", "), health: .red, isOutage: true)
         case .recovered(let cells):
             let health: Health = cells.contains { $0.outcome.health == .violet } ? .violet : .green
             let partial = { (c: Cell) in c.outcome.health == .violet ? count(c.outcome) : nil }

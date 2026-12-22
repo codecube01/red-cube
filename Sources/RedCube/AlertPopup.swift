@@ -1,19 +1,26 @@
 import AppKit
 import RedCubeCore
 
-/// A small window that drops from the cube. It never takes the focus and closes by itself.
+/// A small window that drops from the cube and never takes the focus.
+/// The outage row stays until everything is back; other rows leave by themselves.
 @MainActor final class AlertPopup: Notifier {
     var onClick: (() -> Void)?
     let panel: NSPanel = PopupPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
-    private(set) var alerts: [Texts.Alert] = []
 
-    private static let limit = 3
+    /// Set while the history is open: it takes the same place and says the same.
+    var isSuppressed = false { didSet { if isSuppressed != oldValue { render() } } }
+    var rows: [Texts.Alert] { [outage].compactMap { $0 } + notices }
+
+    private static let noticeLimit = 2
+    private var outage: Texts.Alert?
+    private var notices: [Texts.Alert] = []
+    private var isDismissed = false
+    private var isHeld = false
+    private var closing: Task<Void, Never>?
     private let lifetime: Duration
     private let playsSound: Bool
     private let place: (NSSize) -> NSRect
-    private let rows = NSStackView()
-    private var closing: Task<Void, Never>?
-    private var isHeld = false
+    private let stack = NSStackView()
 
     init(lifetime: Duration = .seconds(10), playsSound: Bool = true, place: @escaping (NSSize) -> NSRect) {
         self.lifetime = lifetime
@@ -28,17 +35,17 @@ import RedCubeCore
         panel.backgroundColor = .clear
         panel.hasShadow = true
 
-        rows.orientation = .vertical
-        rows.alignment = .leading
-        rows.spacing = 12
-        rows.edgeInsets = NSEdgeInsets(top: 14, left: 14, bottom: 14, right: 18)
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 12
+        stack.edgeInsets = NSEdgeInsets(top: 14, left: 14, bottom: 14, right: 30)
         let background = PopupBackground(popup: self)
-        rows.translatesAutoresizingMaskIntoConstraints = false
-        background.addSubview(rows)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        background.addSubview(stack, positioned: .below, relativeTo: nil)
         NSLayoutConstraint.activate([
-            rows.topAnchor.constraint(equalTo: background.topAnchor), rows.bottomAnchor.constraint(equalTo: background.bottomAnchor),
-            rows.leadingAnchor.constraint(equalTo: background.leadingAnchor), rows.trailingAnchor.constraint(equalTo: background.trailingAnchor),
-            rows.widthAnchor.constraint(greaterThanOrEqualToConstant: 220), rows.widthAnchor.constraint(lessThanOrEqualToConstant: 360),
+            stack.topAnchor.constraint(equalTo: background.topAnchor), stack.bottomAnchor.constraint(equalTo: background.bottomAnchor),
+            stack.leadingAnchor.constraint(equalTo: background.leadingAnchor), stack.trailingAnchor.constraint(equalTo: background.trailingAnchor),
+            stack.widthAnchor.constraint(greaterThanOrEqualToConstant: 220), stack.widthAnchor.constraint(lessThanOrEqualToConstant: 360),
         ])
         panel.contentView = background
     }
@@ -52,14 +59,79 @@ import RedCubeCore
         return NSRect(x: x, y: icon.minY - 6 - size.height, width: size.width, height: size.height)
     }
 
+    /// A screen without a menu bar strip shows no icons. The window's own occlusion state is of no use:
+    /// macOS 26 draws menu bar icons elsewhere and reports the original window as hidden.
+    static func visibleIcon(_ icon: NSRect, screen: NSRect, usable: NSRect) -> NSRect? {
+        screen.maxY - usable.maxY > 5 && screen.contains(NSPoint(x: icon.midX, y: icon.midY)) ? icon : nil
+    }
+
     func requestPermission() {}
     func isAllowed() async -> Bool { true }
 
     func send(_ alert: Texts.Alert) {
-        alerts = (alerts + [alert]).suffix(Self.limit)
-        rows.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        alerts.forEach { rows.addArrangedSubview(row($0)) }
-        guard let content = panel.contentView else { return }
+        if alert.isOutage {
+            outage = alert
+            isDismissed = false
+        } else {
+            notices = (notices + [alert]).suffix(Self.noticeLimit)
+            scheduleNoticeRemoval()
+        }
+        render()
+        if playsSound, alert.health == .red { NSSound(named: "Funk")?.play() }
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
+            .announcement: [alert.title, alert.body].filter { !$0.isEmpty }.joined(separator: ", "),
+            .priority: NSAccessibilityPriorityLevel.high.rawValue,
+        ])
+    }
+
+    /// Silently brings the outage row up to date; `nil` means nothing is down.
+    func showOutage(_ alert: Texts.Alert?) {
+        outage = alert
+        render()
+    }
+
+    /// Hides the window until the next outage.
+    func dismiss() {
+        isDismissed = true
+        notices = []
+        render()
+    }
+
+    func click() { onClick?() }
+
+    /// The pointer is over the window: keep the notices.
+    func hold() {
+        isHeld = true
+        closing?.cancel()
+    }
+
+    func release() {
+        isHeld = false
+        scheduleNoticeRemoval()
+    }
+
+    private func scheduleNoticeRemoval() {
+        closing?.cancel()
+        guard !isHeld, !notices.isEmpty else { return }
+        closing = Task { [weak self, lifetime] in
+            try? await Task.sleep(for: lifetime)
+            guard !Task.isCancelled, let self else { return }
+            self.notices = []
+            self.render()
+        }
+    }
+
+    /// Also moves the window, because the icon shifts when its neighbors or the screens change.
+    func render() {
+        let shown = isDismissed ? notices : rows
+        guard !isSuppressed, !shown.isEmpty, let content = panel.contentView else {
+            // No mouse exit arrives from a window that is gone.
+            if isHeld { release() }
+            panel.orderOut(nil)
+            return
+        }
+        stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        shown.forEach { stack.addArrangedSubview(row($0)) }
         content.layoutSubtreeIfNeeded()
         let frame = place(content.fittingSize)
         if panel.isVisible {
@@ -68,45 +140,6 @@ import RedCubeCore
             appear(at: frame)
         }
         panel.invalidateShadow()
-        if playsSound, alert.health == .red { NSSound(named: "Funk")?.play() }
-        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
-            .announcement: [alert.title, alert.body].filter { !$0.isEmpty }.joined(separator: ", "),
-            .priority: NSAccessibilityPriorityLevel.high.rawValue,
-        ])
-        scheduleClose()
-    }
-
-    /// The pointer is over the window: keep it open.
-    func hold() {
-        isHeld = true
-        closing?.cancel()
-    }
-
-    func release() {
-        isHeld = false
-        scheduleClose()
-    }
-
-    func click() {
-        close()
-        onClick?()
-    }
-
-    func close() {
-        closing?.cancel()
-        isHeld = false
-        alerts = []
-        panel.orderOut(nil)
-    }
-
-    private func scheduleClose() {
-        closing?.cancel()
-        guard !isHeld, !alerts.isEmpty else { return }
-        closing = Task { [weak self, lifetime] in
-            try? await Task.sleep(for: lifetime)
-            guard !Task.isCancelled else { return }
-            self?.close()
-        }
     }
 
     private func appear(at frame: NSRect) {
@@ -152,10 +185,30 @@ private final class PopupPanel: NSPanel {
 
 private final class PopupBackground: NSVisualEffectView {
     private weak var popup: AlertPopup?
+    private let cross = NSButton()
 
     init(popup: AlertPopup) {
         self.popup = popup
         super.init(frame: .zero)
+        let hide = Texts.shared.t("popup.hide")
+        cross.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: hide)?
+            .withSymbolConfiguration(.init(pointSize: 9, weight: .bold))
+        cross.isBordered = false
+        cross.contentTintColor = .secondaryLabelColor
+        cross.toolTip = hide
+        cross.isHidden = true
+        cross.target = self
+        cross.action = #selector(dismiss)
+        cross.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(cross)
+        NSLayoutConstraint.activate([
+            cross.topAnchor.constraint(equalTo: topAnchor, constant: 6), cross.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
+            cross.widthAnchor.constraint(equalToConstant: 20), cross.heightAnchor.constraint(equalToConstant: 20),
+        ])
+        setAccessibilityCustomActions([NSAccessibilityCustomAction(name: hide) { [weak popup] in
+            popup?.dismiss()
+            return true
+        }])
         material = .popover
         state = .active
         blendingMode = .behindWindow
@@ -174,11 +227,25 @@ private final class PopupBackground: NSVisualEffectView {
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
-    override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
+    /// The whole window is one button, except the cross.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard let hit = super.hitTest(point) else { return nil }
+        return hit === cross ? cross : self
+    }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override func mouseEntered(with event: NSEvent) { popup?.hold() }
-    override func mouseExited(with event: NSEvent) { popup?.release() }
+    override func mouseEntered(with event: NSEvent) {
+        cross.isHidden = false
+        popup?.hold()
+    }
+    override func mouseExited(with event: NSEvent) {
+        cross.isHidden = true
+        popup?.release()
+    }
     override func mouseUp(with event: NSEvent) { popup?.click() }
+    @objc private func dismiss() {
+        cross.isHidden = true
+        popup?.dismiss()
+    }
     override func accessibilityPerformPress() -> Bool {
         popup?.click()
         return true

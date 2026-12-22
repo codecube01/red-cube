@@ -83,11 +83,11 @@ import Testing
         try await save(NSHostingController(rootView: TargetForm(target: model.engine.config.targets[3]) { _ in }), "form", size: NSSize(width: 440, height: 330))
         model.engine.stop()
         let popup = AlertPopup(playsSound: false) { NSRect(origin: NSPoint(x: -20000, y: -20000), size: $0) }
-        popup.send(.init(title: texts.t("alert.down.one", "git"), body: ">10s", health: .red))
+        popup.send(.init(title: texts.t("alert.down.one", "git"), body: ">10s", health: .red, isOutage: true))
         popup.send(.init(title: texts.t("alert.up.one", "ya"), body: "", health: .green))
         let controller = NSViewController()
         controller.view = try #require(popup.panel.contentView)
         try await save(controller, "popup", size: popup.panel.frame.size)
-        popup.close()
+        popup.dismiss()
     }
 }

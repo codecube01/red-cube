@@ -2,15 +2,19 @@ import AppKit
 import Observation
 import RedCubeCore
 
-@MainActor final class StatusController: NSObject {
+@MainActor final class StatusController: NSObject, NSPopoverDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let model: AppModel
     private let popover = NSPopover()
+    /// Tells when the history opens and closes.
+    private let onHistory: (Bool) -> Void
 
-    init(model: AppModel, onSettings: @escaping () -> Void) {
+    init(model: AppModel, onHistory: @escaping (Bool) -> Void, onSettings: @escaping () -> Void) {
         self.model = model
+        self.onHistory = onHistory
         super.init()
         popover.behavior = .transient
+        popover.delegate = self
         popover.contentViewController = HistoryViewController(engine: model.engine) { [popover] in
             popover.close()
             onSettings()
@@ -27,13 +31,18 @@ import RedCubeCore
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     }
 
-    /// Where an alert window of this size belongs. The icon may be hidden by a full-screen app or the notch.
+    /// Where an alert window of this size belongs.
     func alertFrame(_ size: NSSize) -> NSRect {
         let window = item.button?.window
-        let icon = window.flatMap { $0.occlusionState.contains(.visible) && $0.screen != nil ? $0.frame : nil }
-        let screen = (icon == nil ? nil : window?.screen) ?? NSScreen.main
+        let screen = window?.screen ?? NSScreen.main
+        let icon = window.flatMap { window in
+            screen.flatMap { AlertPopup.visibleIcon(window.frame, screen: $0.frame, usable: $0.visibleFrame) }
+        }
         return AlertPopup.frame(size: size, icon: icon, visible: screen?.visibleFrame ?? .zero)
     }
+
+    func popoverWillShow(_ notification: Notification) { onHistory(true) }
+    func popoverDidClose(_ notification: Notification) { onHistory(false) }
 
     @objc private func toggle() {
         popover.isShown ? popover.close() : showHistory()

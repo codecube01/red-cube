@@ -61,11 +61,11 @@ private func cell(_ name: String, _ outcome: Outcome) -> Cell { Cell(targetID: U
         let ya = cell("ya", Outcome(health: .red, reason: .dns))
         let up = cell("git", Outcome(health: .green, ms: 100))
         let part = cell("grp", Outcome(health: .violet, ms: 100, ok: 16, total: 19))
-        #expect(ru.alert(.down([git])) == .init(title: "git не отвечает", body: ">10s", health: .red))
-        #expect(ru.alert(.down([git, ya])) == .init(title: "Не отвечают: 2", body: "git (>10s), ya (DNS)", health: .red))
+        #expect(ru.alert(.down([git])) == .init(title: "git не отвечает", body: ">10s", health: .red, isOutage: true))
+        #expect(ru.alert(.down([git, ya])) == .init(title: "Не отвечают: 2", body: "git (>10s), ya (DNS)", health: .red, isOutage: true))
         #expect(ru.alert(.recovered([up])) == .init(title: "git снова отвечает", body: "", health: .green))
         #expect(ru.alert(.recovered([part])) == .init(title: "grp отвечает частично, 16/19", body: "", health: .violet))
         #expect(ru.alert(.recovered([up, part])) == .init(title: "Снова отвечают: 2", body: "git, grp (16/19)", health: .violet))
-        #expect(en.alert(.down([git])) == .init(title: "git is not responding", body: ">10s", health: .red))
+        #expect(en.alert(.down([git])) == .init(title: "git is not responding", body: ">10s", health: .red, isOutage: true))
     }
 }

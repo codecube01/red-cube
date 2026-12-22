@@ -5,6 +5,7 @@ import RedCubeCore
     private let runner = ProcessRunner()
     private var model: AppModel!
     private var status: StatusController!
+    private var outages: OutageWatcher?
     private var settings: SettingsWindowController!
     private var log: EventLog?
     private var signals: [any DispatchSourceSignal] = []
@@ -14,9 +15,10 @@ import RedCubeCore
         let directory = env["REDCUBE_CONFIG_DIR"].map { URL(filePath: $0) }
             ?? URL.applicationSupportDirectory.appending(path: "RedCube")
         let texts = Texts.shared
+        let popup = AlertPopup { [weak self] in self?.status?.alertFrame($0) ?? NSRect(origin: .zero, size: $0) }
         do {
             model = try AppModel(store: ConfigStore(directory: directory), runner: runner, notifier: AlertRouter(
-                popup: AlertPopup { [weak self] in self?.status.alertFrame($0) ?? NSRect(origin: .zero, size: $0) },
+                popup: popup,
                 system: SystemNotifier(),
                 style: { [weak self] in self?.model?.engine.config.alertStyle ?? .popup }
             ))
@@ -32,7 +34,7 @@ import RedCubeCore
         log = EventLog(path: env["REDCUBE_LOG"])
         NSApp.mainMenu = MainMenu.make(texts: texts)
         settings = SettingsWindowController(model: model)
-        status = StatusController(model: model) { [weak self] in self?.settings.show() }
+        status = StatusController(model: model, onHistory: { popup.isSuppressed = $0 }) { [weak self] in self?.settings.show() }
 
         let notifier = model.notifier
         notifier.onClick = { [weak self] in self?.status.showHistory() }
@@ -50,6 +52,8 @@ import RedCubeCore
                 self?.log?.alert(alert)
             }
         }
+        outages = OutageWatcher(engine: engine, popup: popup, texts: texts)
+        followIcon(popup)
         watchSleep(engine)
         quitOnSignals()
         engine.start()
@@ -58,6 +62,16 @@ import RedCubeCore
     func applicationWillTerminate(_ notification: Notification) {
         model?.engine.stop()
         runner.killAll()
+    }
+
+    /// The menu bar moves with the active screen and disappears in full screen.
+    private func followIcon(_ popup: AlertPopup) {
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { popup.render() }
+        }
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { popup.render() }
+        }
     }
 
     private func watchSleep(_ engine: Engine) {

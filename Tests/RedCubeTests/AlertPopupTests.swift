@@ -4,7 +4,7 @@ import Testing
 @testable import RedCube
 @testable import RedCubeCore
 
-private let down = Texts.Alert(title: "git", body: ">10s", health: .red)
+private let down = Texts.Alert(title: "git", body: ">10s", health: .red, isOutage: true)
 private let up = Texts.Alert(title: "ya", body: "", health: .green)
 
 @MainActor private final class Recorder: Notifier {
@@ -16,6 +16,10 @@ private let up = Texts.Alert(title: "ya", body: "", health: .green)
     init(allowed: Bool) { self.allowed = allowed }
     func isAllowed() async -> Bool { allowed }
     func send(_ alert: Texts.Alert) { sent.append(alert.title) }
+}
+
+@MainActor private final class Site {
+    var broken: Set<String> = ["https://a.example.com", "https://b.example.com"]
 }
 
 @MainActor @Suite struct AlertPopupTests {
@@ -35,33 +39,35 @@ private let up = Texts.Alert(title: "ya", body: "", health: .green)
         #expect(popup.panel.isVisible)
         #expect(!popup.panel.canBecomeKey)
         #expect(popup.panel.styleMask.contains(.nonactivatingPanel))
-        popup.close()
+        popup.dismiss()
     }
 
-    @Test func alertsOfOneMomentShareTheWindow() {
-        let popup = popup()
+    @Test func outageStaysUntilRecovery() async throws {
+        let popup = popup(lifetime: .milliseconds(30))
+        popup.send(down)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(popup.panel.isVisible)
+        popup.showOutage(nil)
+        popup.send(up)
+        #expect(popup.rows == [up])
+        #expect(try await until { !popup.panel.isVisible })
+    }
+
+    @Test func recoveryOfOneTargetKeepsTheOthers() async throws {
+        let popup = popup(lifetime: .milliseconds(30))
         popup.send(down)
         let height = popup.panel.frame.height
         popup.send(up)
-        #expect(popup.alerts == [down, up])
+        #expect(popup.rows == [down, up])
         #expect(popup.panel.frame.height > height)
-        for _ in 0..<5 { popup.send(up) }
-        #expect(popup.alerts.count == 3)
-        popup.close()
+        #expect(try await until { popup.rows == [down] })
+        #expect(popup.panel.isVisible)
+        popup.dismiss()
     }
 
-    @Test func closesByItselfAndForgets() async throws {
+    @Test func noticesStayUnderThePointer() async throws {
         let popup = popup(lifetime: .milliseconds(50))
-        popup.send(down)
-        #expect(try await until { !popup.panel.isVisible })
         popup.send(up)
-        #expect(popup.alerts == [up])
-        popup.close()
-    }
-
-    @Test func staysUnderThePointer() async throws {
-        let popup = popup(lifetime: .milliseconds(50))
-        popup.send(down)
         popup.hold()
         try await Task.sleep(for: .milliseconds(200))
         #expect(popup.panel.isVisible)
@@ -69,14 +75,77 @@ private let up = Texts.Alert(title: "ya", body: "", health: .green)
         #expect(try await until { !popup.panel.isVisible })
     }
 
-    @Test func clickOpensHistoryAndCloses() async throws {
+    @Test func dismissedOutageReturnsOnlyWithANewOne() {
+        let popup = popup()
+        popup.send(down)
+        popup.dismiss()
+        #expect(!popup.panel.isVisible)
+        popup.showOutage(down)
+        #expect(!popup.panel.isVisible)
+        popup.send(down)
+        #expect(popup.panel.isVisible)
+        popup.dismiss()
+    }
+
+    @Test func hidesWhileHistoryIsOpen() {
+        let popup = popup()
+        popup.send(down)
+        popup.isSuppressed = true
+        #expect(!popup.panel.isVisible)
+        popup.isSuppressed = false
+        #expect(popup.panel.isVisible)
+        popup.dismiss()
+    }
+
+    @Test func clickOpensHistory() {
         let popup = popup()
         var clicks = 0
         popup.onClick = { clicks += 1 }
         popup.send(down)
         popup.click()
         #expect(clicks == 1)
-        #expect(!popup.panel.isVisible)
+        popup.dismiss()
+    }
+
+    @Test func hiddenMenuBarMeansNoIcon() {
+        let screen = NSRect(x: 0, y: 0, width: 1000, height: 800)
+        let usable = NSRect(x: 0, y: 0, width: 1000, height: 770)
+        let icon = NSRect(x: 500, y: 770, width: 38, height: 30)
+        #expect(AlertPopup.visibleIcon(icon, screen: screen, usable: usable) == icon)
+        #expect(AlertPopup.visibleIcon(icon, screen: screen, usable: screen) == nil)
+        #expect(AlertPopup.visibleIcon(icon.offsetBy(dx: 5000, dy: 0), screen: screen, usable: usable) == nil)
+    }
+
+    @Test func watcherFollowsTheEngine() async throws {
+        let site = Site()
+        let deps = EngineDeps(
+            curl: { url, _ in HostResult(host: url, httpCode: await site.broken.contains(url) ? 500 : 200, ms: 1, exitCode: 0, viaProxy: false) },
+            command: { _ in ProcessResult(exitCode: 0, stdout: "", timedOut: false) },
+            sleep: { _ in try await Task.sleep(for: .milliseconds(5)) }, now: { Date() })
+        let config = Config(intervalSeconds: 10, slowThresholdMs: 1500, targets: ["a", "b"].map {
+            Target(name: $0, kind: .url("https://\($0).example.com"))
+        })
+        let engine = Engine(config: config, deps: deps), popup = popup()
+        let watcher = OutageWatcher(engine: engine, popup: popup, texts: Texts(bundle: .main))
+        engine.start()
+        #expect(try await until { popup.rows.first?.body == "a (HTTP 500), b (HTTP 500)" })
+        site.broken = ["https://b.example.com"]
+        #expect(try await until { popup.rows.first?.body == "HTTP 500" })
+        engine.pause()
+        #expect(try await until { !popup.panel.isVisible })
+        engine.resume()
+        #expect(try await until { popup.panel.isVisible })
+        var edited = engine.config
+        edited.alertStyle = .system
+        engine.apply(edited)
+        #expect(try await until { !popup.panel.isVisible })
+        edited.alertStyle = .popup
+        engine.apply(edited)
+        #expect(try await until { popup.panel.isVisible })
+        site.broken = []
+        #expect(try await until { !popup.panel.isVisible })
+        engine.stop()
+        _ = watcher
     }
 
     @Test func sitsUnderTheIconInsideTheScreen() {
