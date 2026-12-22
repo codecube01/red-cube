@@ -1,7 +1,7 @@
 import AppKit
 import RedCubeCore
 
-/// An isometric cube. Mid-tone colors keep it readable on light and dark menu bars.
+/// The edges of a cube: green when all is well, yellow for a warning, filled red for an outage, plain when idle.
 enum CubeIcon {
     static func color(_ health: Health?) -> NSColor {
         switch health {
@@ -13,58 +13,48 @@ enum CubeIcon {
         }
     }
 
+    /// The idle cube is a template image: macOS paints it like the neighboring icons.
     static func image(_ health: Health?, size: CGFloat = 18) -> NSImage {
         let image = NSImage(size: NSSize(width: size, height: size), flipped: false) { rect in
             draw(health, in: rect)
             return true
         }
-        image.isTemplate = false
+        image.isTemplate = health == nil
         return image
     }
 
     private static func draw(_ health: Health?, in rect: NSRect) {
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
         let s = rect.width / 18
-        func p(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: rect.minX + x * s, y: rect.minY + y * s) }
-        func path(_ points: [NSPoint]) -> NSBezierPath {
-            let path = NSBezierPath()
-            path.move(to: points[0])
-            points.dropFirst().forEach { path.line(to: $0) }
-            path.close()
-            path.lineJoinStyle = .round
-            return path
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * s, y: rect.minY + y * s) }
+        let top = p(9, 16.6), upLeft = p(2.4, 12.8), upRight = p(15.6, 12.8), center = p(9, 9)
+        let downLeft = p(2.4, 5.2), downRight = p(15.6, 5.2), bottom = p(9, 1.4)
+        let ink: NSColor = switch health {
+        case nil: .black
+        case .green: color(.green)
+        // The menu bar needs one "look here" color; the history tells slow from partial.
+        case .yellow, .violet: color(.yellow)
+        case .red: color(.red)
         }
-        let top = p(9, 16.4), upLeft = p(2.6, 12.7), upRight = p(15.4, 12.7), center = p(9, 9)
-        let downLeft = p(2.6, 5.3), downRight = p(15.4, 5.3), bottom = p(9, 1.6)
-        let base = color(health)
-        let light = base.blended(withFraction: 0.38, of: .white) ?? base
-        let dark = base.blended(withFraction: 0.26, of: .black) ?? base
 
-        // Soft corners: the outline is inset and widened back with a round join.
-        let shape = path([top, upRight, downRight, bottom, downLeft, upLeft])
-        shape.lineWidth = 1.4 * s
-        shape.lineJoinStyle = .round
-
-        if health == .red {
-            // A different shape, not only a color: one flat face with an exclamation mark cut out.
-            base.set()
-            shape.fill()
-            shape.stroke()
-            NSColor.white.setFill()
-            NSBezierPath(roundedRect: NSRect(origin: p(7.9, 7.4), size: NSSize(width: 2.2 * s, height: 6.4 * s)), xRadius: 1.1 * s, yRadius: 1.1 * s).fill()
-            NSBezierPath(ovalIn: NSRect(origin: p(7.8, 3.9), size: NSSize(width: 2.4 * s, height: 2.4 * s))).fill()
-        } else {
-            // Each face paints its own part of the rounded edge.
-            let far: CGFloat = 40
-            for (color, zone) in [(light, [upLeft, center, upRight, p(18 + far, 13 + far), p(-far, 13 + far)]),
-                                  (base, [upLeft, center, p(9, -far), p(-far, -far), p(-far, 13 + far / 2)]),
-                                  (dark, [upRight, center, p(9, -far), p(18 + far, -far), p(18 + far, 13 + far / 2)])] {
-                NSGraphicsContext.saveGraphicsState()
-                path(zone).addClip()
-                color.set()
-                shape.fill()
-                shape.stroke()
-                NSGraphicsContext.restoreGraphicsState()
-            }
+        // One layer, so crossing lines do not add up and the cut-out edges do not reach the background.
+        context.saveGState()
+        context.beginTransparencyLayer(auxiliaryInfo: nil)
+        context.setLineJoin(.round)
+        context.setLineCap(.round)
+        context.setLineWidth(1.4 * s)
+        context.setStrokeColor(ink.cgColor)
+        context.setFillColor(ink.cgColor)
+        context.addLines(between: [top, upRight, downRight, bottom, downLeft, upLeft])
+        context.closePath()
+        context.drawPath(using: health == .red ? .fillStroke : .stroke)
+        if health == .red { context.setBlendMode(.clear) }
+        for end in [upLeft, upRight, bottom] {
+            context.move(to: center)
+            context.addLine(to: end)
         }
+        context.strokePath()
+        context.endTransparencyLayer()
+        context.restoreGState()
     }
 }

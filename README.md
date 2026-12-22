@@ -6,11 +6,10 @@ A macOS menu bar app that checks your addresses in the background. The cube turn
 
 | Cube | Meaning |
 |---|---|
-| Green | everything responds |
-| Yellow | everything responds, something is slow (1500 ms by default) |
-| Violet | only a part of a host group responds |
-| Red with `!` | an address or a whole group is down |
-| Gray | paused, no targets, or no results yet |
+| Green edges | everything responds |
+| Yellow edges | something is slow (1500 ms by default), or only a part of a host group responds |
+| Filled red | an address or a whole group is down |
+| Plain edges, like other icons | paused, no targets, or no results yet |
 
 You get one alert when a target goes down and one when it is back: a small window under the cube that stays until everything is back, or a macOS notification if you choose so in the settings. Yellow and violet only change the cube.
 
@@ -60,7 +59,7 @@ Settings live in `~/Library/Application Support/RedCube/config.json`. Import and
 
 ## По-русски
 
-RedCube живёт в строке меню macOS и в фоне проверяет ваши адреса. Если что-то упало, кубик краснеет и из-под него выезжает окно с причиной. Оно висит, пока цель не поднимется. Вместо окна можно выбрать уведомления macOS. По клику видна история за последний час, цели меняются в настройках.
+RedCube живёт в строке меню macOS и в фоне проверяет ваши адреса. Если что-то упало, кубик заливается красным и из-под него выезжает окно с причиной. Оно висит, пока цель не поднимется. Вместо окна можно выбрать уведомления macOS. По клику видна история за последний час, цели меняются в настройках.
 
 Сборка без Xcode, нужны только Command Line Tools: `scripts/build.sh`, готовое приложение появится в `build/RedCube.app`. Интерфейс на русском или английском, по языку системы.
 

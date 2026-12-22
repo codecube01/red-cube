@@ -10,13 +10,6 @@ func draw(_ size: CGFloat) -> Data {
     func rgb(_ hex: Int) -> NSColor {
         NSColor(srgbRed: CGFloat(hex >> 16) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
     }
-    func fill(_ points: [NSPoint], _ top: Int, _ bottom: Int) {
-        let path = NSBezierPath()
-        path.move(to: points[0])
-        points.dropFirst().forEach { path.line(to: $0) }
-        path.close()
-        NSGradient(starting: rgb(bottom), ending: rgb(top))!.draw(in: path, angle: 90)
-    }
     // The standard macOS plate: 824 points inside 1024 with a soft shadow.
     let plate = NSBezierPath(roundedRect: NSRect(x: 100 * u, y: 100 * u, width: 824 * u, height: 824 * u), xRadius: 186 * u, yRadius: 186 * u)
     NSGraphicsContext.saveGraphicsState()
@@ -30,18 +23,30 @@ func draw(_ size: CGFloat) -> Data {
     NSGraphicsContext.restoreGraphicsState()
     NSGradient(starting: rgb(0xE6E7EB), ending: rgb(0xFFFFFF))!.draw(in: plate, angle: 90)
 
-    let top = p(512, 792), left = p(270, 652), right = p(754, 652), center = p(512, 512)
-    let lowLeft = p(270, 372), lowRight = p(754, 372), bottom = p(512, 232)
-    // The cube is clipped to a rounded outline, so its corners stay soft.
-    let outline = CGMutablePath()
-    let corners = [top, right, lowRight, bottom, lowLeft, left]
-    outline.move(to: NSPoint(x: (left.x + top.x) / 2, y: (left.y + top.y) / 2))
-    for i in corners.indices { outline.addArc(tangent1End: corners[i], tangent2End: corners[(i + 1) % 6], radius: 40 * u) }
-    outline.closeSubpath()
-    NSBezierPath(cgPath: outline).addClip()
-    fill([top, right, center, left], 0xFF8A7A, 0xFF6A5C)
-    fill([left, center, bottom, lowLeft], 0xF0392F, 0xD9261F)
-    fill([right, lowRight, bottom, center], 0xC4211C, 0x9E1613)
+    // The same cube as in the menu bar during an outage: solid red with the edges cut out.
+    let top = p(512, 772), left = p(287, 642), right = p(737, 642), center = p(512, 512)
+    let lowLeft = p(287, 382), lowRight = p(737, 382), bottom = p(512, 252)
+    let cube = NSBezierPath()
+    cube.move(to: top)
+    for point in [right, lowRight, bottom, lowLeft, left] { cube.line(to: point) }
+    cube.close()
+    cube.lineJoinStyle = .round
+    cube.lineWidth = 44 * u
+    rgb(0xE62E29).set()
+    cube.fill()
+    cube.stroke()
+    // The plate color shows through, not pure white, which would look painted on.
+    let edges = NSBezierPath()
+    for end in [left, right, bottom] {
+        edges.move(to: center)
+        // Past the corner, so the cut goes through the thick outline.
+        edges.line(to: NSPoint(x: center.x + (end.x - center.x) * 1.12, y: center.y + (end.y - center.y) * 1.12))
+    }
+    edges.lineWidth = 34 * u
+    edges.lineCapStyle = .round
+    edges.lineJoinStyle = .round
+    rgb(0xF3F3F6).setStroke()
+    edges.stroke()
     return bitmap.representation(using: .png, properties: [:])!
 }
 
