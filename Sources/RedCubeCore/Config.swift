@@ -1,3 +1,109 @@
+import Foundation
+
 public enum RedCubeCore {
     public static let bundleID = "io.github.codecube01.red-cube"
+}
+
+public enum TargetKind: Hashable, Sendable {
+    case url(String)
+    case hosts([String])
+    case command(String)
+}
+
+public struct Target: Identifiable, Sendable {
+    /// Lives only in memory and is never written to the file.
+    public private(set) var id: UUID
+    public var name: String
+    public var enabled: Bool
+    public var kind: TargetKind
+    public var proxy: String?
+
+    public init(id: UUID = UUID(), name: String, enabled: Bool = true, kind: TargetKind, proxy: String? = nil) {
+        self.id = id; self.name = name; self.enabled = enabled; self.kind = kind; self.proxy = proxy
+    }
+
+    public func sameContent(as other: Target) -> Bool {
+        name == other.name && enabled == other.enabled && kind == other.kind && proxy == other.proxy
+    }
+    public func withNewID() -> Target { withID(UUID()) }
+    func withID(_ id: UUID) -> Target {
+        var copy = self
+        copy.id = id
+        return copy
+    }
+}
+
+public enum ConfigError: Error, Equatable {
+    case emptyName, badURL(String), badProxy(String), badInterval, badThreshold, noHosts, badVersion(Int), malformed
+}
+
+public struct Config: Sendable {
+    public var intervalSeconds: Int
+    public var slowThresholdMs: Int
+    public var targets: [Target]
+
+    public init(intervalSeconds: Int, slowThresholdMs: Int, targets: [Target]) {
+        self.intervalSeconds = intervalSeconds; self.slowThresholdMs = slowThresholdMs; self.targets = targets
+    }
+
+    public static var `default`: Config {
+        Config(intervalSeconds: 10, slowThresholdMs: 1500, targets: [
+            Target(name: "ya", kind: .url("https://ya.ru")),
+            Target(name: "fb", kind: .url("https://www.facebook.com")),
+        ])
+    }
+
+    /// Shell commands this config would run, for the confirmation before an import.
+    public var commands: [String] {
+        targets.compactMap { if case .command(let text) = $0.kind { text } else { nil } }
+    }
+
+    public func validate() throws {
+        guard (5...3600).contains(intervalSeconds) else { throw ConfigError.badInterval }
+        guard slowThresholdMs > 0 else { throw ConfigError.badThreshold }
+        try targets.forEach { try $0.validate() }
+    }
+
+    /// Targets with unchanged content keep their ids, so their alert state survives an edit elsewhere.
+    public func adoptingIDs(from old: Config) -> Config {
+        var free = old.targets
+        var copy = self
+        copy.targets = targets.map { target in
+            // Prefer the same id: two identical targets must not swap their states.
+            guard let index = free.firstIndex(where: { $0.id == target.id && $0.sameContent(as: target) })
+                ?? free.firstIndex(where: { $0.sameContent(as: target) }) else { return target.withNewID() }
+            return free.remove(at: index)
+        }
+        return copy
+    }
+}
+
+extension Target {
+    public func validate() throws {
+        guard !name.isBlank else { throw ConfigError.emptyName }
+        switch kind {
+        case .url(let url):
+            guard Self.isValid(url, schemes: ["http", "https"]) else { throw ConfigError.badURL(url) }
+        case .hosts(let hosts):
+            guard !hosts.isEmpty else { throw ConfigError.noHosts }
+            for host in hosts where !Self.isValid(HostSource.url(for: host), schemes: ["http", "https"]) {
+                throw ConfigError.badURL(host)
+            }
+        case .command(let command):
+            guard !command.isBlank else { throw ConfigError.noHosts }
+        }
+        if let proxy, !Self.isValid(proxy, schemes: ["http", "https", "socks5", "socks5h"]) {
+            throw ConfigError.badProxy(proxy)
+        }
+    }
+
+    private static func isValid(_ text: String, schemes: Set<String>) -> Bool {
+        guard let parts = URLComponents(string: text, encodingInvalidCharacters: false),
+              let scheme = parts.scheme?.lowercased(), let host = parts.host else { return false }
+        return schemes.contains(scheme) && !host.isEmpty
+    }
+}
+
+extension String {
+    var isBlank: Bool { allSatisfy(\.isWhitespace) }
 }
