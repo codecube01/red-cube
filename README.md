@@ -20,6 +20,7 @@ You need macOS 14 or later, Apple silicon and the Command Line Tools (`xcode-sel
 ```sh
 scripts/build.sh          # makes build/RedCube.app
 open build/RedCube.app
+scripts/package.sh        # packs it into build/RedCube-<version>-arm64.dmg
 ```
 
 Move the app to `/Applications` before you turn on "Start at login". Run the tests with `scripts/test.sh`.
