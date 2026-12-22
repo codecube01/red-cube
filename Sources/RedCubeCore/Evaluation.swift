@@ -57,7 +57,8 @@ public enum Evaluation {
         case 0: .http(r.httpCode)
         case 28: .timeout
         case 6: .dns
-        case 5, 97: .proxy
+        case 5: .proxy
+        case 97: r.proxyReachedNoTarget ? .noConnection : .proxy
         // curl reports an unreachable proxy with the same code as an unreachable host.
         case 7: r.viaProxy ? .proxy : .noConnection
         case let code where tlsCodes.contains(code): .tls

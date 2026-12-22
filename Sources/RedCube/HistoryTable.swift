@@ -55,6 +55,11 @@ import RedCubeCore
         scrollView.reflectScrolledClipView(clip)
     }
 
+    func scrollToTop() {
+        scrollView.contentView.scroll(to: .zero)
+        scrollView.reflectScrolledClipView(scrollView.contentView)
+    }
+
     private func measure() {
         var known: [String: CGFloat] = [:]
         widths = [:]

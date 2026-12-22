@@ -83,6 +83,26 @@ private func round(_ i: Int, gitName: String = "git") -> Round {
         #expect(offset == 0)
     }
 
+    @Test func reopenedHistoryStartsAtTheTop() async throws {
+        let deps = EngineDeps(curl: { url, _ in HostResult(host: url, httpCode: 200, ms: 1, exitCode: 0, viaProxy: false) },
+                              command: { _ in ProcessResult(exitCode: 0, stdout: "", timedOut: false) },
+                              sleep: { _ in try await Task.sleep(for: .microseconds(100)) }, now: { Date() })
+        let engine = Engine(config: .default, deps: deps)
+        engine.start()
+        while engine.history.rounds.count < 60 { try await Task.sleep(for: .milliseconds(5)) }
+        engine.stop()
+        let controller = HistoryViewController(engine: engine) {}
+        window.contentView = controller.view
+        controller.viewWillAppear()
+        window.contentView?.layoutSubtreeIfNeeded()
+        let clip = controller.table.scrollView.contentView
+        clip.scroll(to: NSPoint(x: 0, y: 440))
+        #expect(clip.bounds.origin.y == 440)
+        controller.viewDidDisappear()
+        controller.viewWillAppear()
+        #expect(clip.bounds.origin.y == 0)
+    }
+
     @Test func oldRowsKeepOldNames() throws {
         show([round(1, gitName: "renamed"), round(0)])
         #expect(try chips(row: 0)[1].text == "renamed 410")

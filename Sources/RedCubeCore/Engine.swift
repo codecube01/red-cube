@@ -75,6 +75,8 @@ public struct EngineDeps: Sendable {
 
     public func resume() {
         isPaused = false
+        // Results from before the break would pass for current ones.
+        latest = []
         restart(after: nil)
     }
 
@@ -85,6 +87,7 @@ public struct EngineDeps: Sendable {
 
     public func systemDidWake() {
         isAsleep = false
+        latest = []
         staleLists = Set(lists.keys)
         restart(after: Self.settleDelay)
     }
@@ -162,7 +165,8 @@ public struct EngineDeps: Sendable {
     private func request(host: String, url: String, proxy: String?) async throws -> HostResult {
         do {
             let r = try await deps.curl(url, proxy)
-            return HostResult(host: host, httpCode: r.httpCode, ms: r.ms, exitCode: r.exitCode, viaProxy: r.viaProxy)
+            return HostResult(host: host, httpCode: r.httpCode, ms: r.ms, exitCode: r.exitCode, viaProxy: r.viaProxy,
+                              proxyReachedNoTarget: r.proxyReachedNoTarget)
         } catch let error as CancellationError {
             throw error
         } catch {

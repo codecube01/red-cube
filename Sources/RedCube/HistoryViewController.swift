@@ -26,7 +26,7 @@ import RedCubeCore
     private let engine: Engine
     private let onSettings: () -> Void
     private let texts = Texts.shared
-    private let table = HistoryTable(texts: .shared)
+    let table = HistoryTable(texts: .shared)
     private let cube = NSImageView()
     private let header = NSStackView()
     private let pause = NSButton()
@@ -88,6 +88,8 @@ import RedCubeCore
     override func viewWillAppear() {
         super.viewWillAppear()
         isShown = true
+        // Opened again, often from an alert: the newest rounds matter, not the old place.
+        table.scrollToTop()
         refresh()
         preferredContentSize = NSSize(width: min(max(table.contentWidth + 14, 340), 900), height: 380)
     }

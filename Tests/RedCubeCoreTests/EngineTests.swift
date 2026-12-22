@@ -163,6 +163,22 @@ private let ya = "https://ya.ru", ex = "https://example.com"
         #expect(alerts() == ["down:ya", "recovered:ya"])
     }
 
+    @Test func oldResultsAreNotShownAsCurrentAfterPauseOrSleep() async throws {
+        let (engine, _) = engine([Target(name: "ya", kind: .url(ya))])
+        engine.start()
+        try await nextRound(engine)
+        #expect(engine.iconHealth == .green)
+        engine.pause()
+        world.held = [ya]
+        engine.resume()
+        #expect(engine.iconHealth == nil)
+        world.held = []
+        try await eventually("round after resume") { engine.iconHealth == .green }
+        engine.systemWillSleep()
+        engine.systemDidWake()
+        #expect(engine.iconHealth == nil)
+    }
+
     @Test func wakingWhilePausedStaysPaused() async throws {
         let (engine, _) = engine([Target(name: "ya", kind: .url(ya))])
         engine.start()

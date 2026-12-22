@@ -5,7 +5,7 @@ import Testing
     @Test func argumentsWithoutProxy() {
         #expect(CurlCheck.arguments(url: "https://ya.ru", proxy: nil) == [
             "-q", "-s", "-o", "/dev/null", "-L", "--connect-timeout", "10", "--max-time", "10",
-            "-w", "%{http_code} %{time_total}", "https://ya.ru",
+            "-w", "%{http_code} %{time_total} %{errormsg}", "https://ya.ru",
         ])
     }
 
@@ -13,7 +13,7 @@ import Testing
         #expect(CurlCheck.arguments(url: "https://ya.ru", proxy: "socks5h://127.0.0.1:1080") == [
             "-q", "-s", "-o", "/dev/null", "-L", "--connect-timeout", "10", "--max-time", "10",
             "--proxy", "socks5h://127.0.0.1:1080",
-            "-w", "%{http_code} %{time_total}", "https://ya.ru",
+            "-w", "%{http_code} %{time_total} %{errormsg}", "https://ya.ru",
         ])
     }
 
@@ -28,6 +28,17 @@ import Testing
         #expect(r.ms == 120)
         #expect(r.exitCode == 0)
         #expect(r.host == "h")
+    }
+
+    @Test(arguments: [
+        ("(3)", FailureReason.noConnection), ("(4)", .noConnection), ("(5)", .noConnection), ("(6)", .noConnection),
+        ("(1)", .proxy), ("(2)", .proxy), ("", .proxy),
+    ])
+    func workingProxyIsNotBlamedForDeadTarget(reply: String, expected: FailureReason) {
+        let output = "000 0.0012 cannot complete SOCKS5 connection to git.example.com. \(reply)"
+        let r = CurlCheck.parse(host: "h", output: output, exitCode: 97, viaProxy: true)
+        #expect(r.ms == 1)
+        #expect(Evaluation.url(r, slowMs: 1500).reason == expected)
     }
 
     @Test func emptyOutputMeansNoCode() {
