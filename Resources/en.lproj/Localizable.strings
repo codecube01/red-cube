@@ -114,3 +114,5 @@
 "settings.saved" = "Saved";
 "settings.revert" = "Revert";
 "settings.discard" = "Discard";
+"history.now" = "now";
+"history.strips" = "History: %d checks, %d with outages";

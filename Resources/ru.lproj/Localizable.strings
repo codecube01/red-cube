@@ -114,3 +114,5 @@
 "settings.saved" = "Сохранено";
 "settings.revert" = "Вернуть как было";
 "settings.discard" = "Не добавлять";
+"history.now" = "сейчас";
+"history.strips" = "История: проверок %d, с падениями %d";

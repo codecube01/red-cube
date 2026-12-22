@@ -23,7 +23,7 @@ import RedCubeCore
     private let engine: Engine
     private let onSettings: () -> Void
     private let texts = Texts.shared
-    let table = HistoryTable(texts: .shared)
+    let strips = HistoryStrips(texts: .shared)
     private let cube = NSImageView()
     private let header = NSStackView()
     private let pause = NSButton()
@@ -61,12 +61,13 @@ import RedCubeCore
 
         let line = NSBox()
         line.boxType = .separator
-        let stack = NSStackView(views: [top, table.scrollView, line, footer])
+        let stack = NSStackView(views: [top, strips, line, footer])
         stack.orientation = .vertical
         stack.spacing = 0
         for view in stack.arrangedSubviews { view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true }
-        table.scrollView.setContentHuggingPriority(.init(1), for: .vertical)
-        table.scrollView.heightAnchor.constraint(greaterThanOrEqualToConstant: 120).isActive = true
+        strips.setContentHuggingPriority(.required, for: .vertical)
+        strips.setContentCompressionResistancePriority(.required, for: .vertical)
+        stack.widthAnchor.constraint(equalToConstant: HistoryStrips.width).isActive = true
         view = stack
     }
 
@@ -88,9 +89,8 @@ import RedCubeCore
         super.viewWillAppear()
         isShown = true
         // Opened again, often from an alert: the newest rounds matter, not the old place.
-        table.scrollToTop()
         refresh()
-        preferredContentSize = NSSize(width: min(max(table.contentWidth + 14, 340), 900), height: 380)
+        strips.scrollToNewest()
     }
 
     override func viewDidDisappear() {
@@ -105,7 +105,8 @@ import RedCubeCore
             showHeader()
             pause.title = texts.t(engine.isPaused ? "history.resume" : "history.pause")
             pause.image = NSImage(systemSymbolName: engine.isPaused ? "play.fill" : "pause.fill", accessibilityDescription: nil)
-            table.update(engine.history.rounds)
+            strips.update(engine.history.rounds)
+            preferredContentSize = view.fittingSize
         } onChange: { [weak self] in
             Task { @MainActor in
                 // A closed popover does no work; it catches up when it opens again.

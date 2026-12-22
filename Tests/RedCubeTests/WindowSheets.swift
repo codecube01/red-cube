@@ -82,12 +82,17 @@ import Testing
         settings.edits.commit()
         settings.edits.change(targets[1].id) { $0.name = "facebook" }
         try await save(window, "unsaved")
-        let history = NSWindow(contentViewController: HistoryViewController(engine: model.engine) {})
+        settings.edits.change(targets[1].id) { $0.name = targets[1].name }
+        let list = HistoryViewController(engine: model.engine) {}
+        let history = NSWindow(contentViewController: list)
         history.isReleasedWhenClosed = false
         history.styleMask = [.titled, .fullSizeContentView]
         history.titlebarAppearsTransparent = true
         history.titleVisibility = .hidden
         try await save(history, "history")
+        history.orderFrontRegardless()
+        list.strips.point(at: 9, row: 2)
+        try await save(history, "history-pointed")
         let popup = AlertPopup(playsSound: false) { NSRect(origin: NSPoint(x: 100, y: 100), size: $0) }
         popup.panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
         popup.send(.init(title: texts.t("alert.down.one", "git"), body: ">10s", health: .red, isOutage: true, time: texts.since(clock)))
