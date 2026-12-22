@@ -37,12 +37,18 @@ public enum ConfigError: Error, Equatable {
     case emptyName, badURL(String), badProxy(String), badInterval, badThreshold, noHosts, badVersion(Int), malformed
 }
 
+public enum AlertStyle: String, Codable, Sendable, CaseIterable {
+    case popup, system
+}
+
 public struct Config: Sendable {
     public var intervalSeconds: Int
     public var slowThresholdMs: Int
     public var targets: [Target]
+    public var alertStyle: AlertStyle
 
-    public init(intervalSeconds: Int, slowThresholdMs: Int, targets: [Target]) {
+    public init(intervalSeconds: Int, slowThresholdMs: Int, targets: [Target], alertStyle: AlertStyle = .popup) {
+        self.alertStyle = alertStyle
         self.intervalSeconds = intervalSeconds; self.slowThresholdMs = slowThresholdMs; self.targets = targets
     }
 

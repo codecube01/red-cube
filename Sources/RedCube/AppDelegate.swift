@@ -15,7 +15,11 @@ import RedCubeCore
             ?? URL.applicationSupportDirectory.appending(path: "RedCube")
         let texts = Texts.shared
         do {
-            model = try AppModel(store: ConfigStore(directory: directory), runner: runner, notifier: SystemNotifier())
+            model = try AppModel(store: ConfigStore(directory: directory), runner: runner, notifier: AlertRouter(
+                popup: AlertPopup { [weak self] in self?.status.alertFrame($0) ?? NSRect(origin: .zero, size: $0) },
+                system: SystemNotifier(),
+                style: { [weak self] in self?.model?.engine.config.alertStyle ?? .popup }
+            ))
         } catch {
             // Going on with defaults could later overwrite a file that is only unreadable now.
             let alert = NSAlert()
@@ -34,7 +38,7 @@ import RedCubeCore
         notifier.onClick = { [weak self] in self?.status.showHistory() }
         notifier.requestPermission()
         if let backup = model.corruptBackup {
-            notifier.send(title: texts.t("alert.corrupt.title"), body: texts.t("alert.corrupt.body", backup.lastPathComponent))
+            notifier.send(.init(title: texts.t("alert.corrupt.title"), body: texts.t("alert.corrupt.body", backup.lastPathComponent)))
         }
 
         let engine = model.engine
@@ -42,7 +46,7 @@ import RedCubeCore
         engine.onAlert = { [weak self] events in
             for event in events {
                 let alert = texts.alert(event)
-                notifier.send(title: alert.title, body: alert.body)
+                notifier.send(alert)
                 self?.log?.alert(alert)
             }
         }

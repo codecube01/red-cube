@@ -86,3 +86,11 @@
 "menu.paste" = "Вставить";
 "menu.selectAll" = "Выбрать все";
 "menu.close" = "Закрыть";
+
+/* Alert style */
+"settings.alerts" = "Уведомлять";
+"settings.alerts.popup" = "Окном у иконки";
+"settings.alerts.system" = "Через macOS";
+"settings.alerts.try" = "Проверить";
+"alert.sample.title" = "git не отвечает";
+"alert.sample.body" = "Это проверка: >10s";

@@ -27,6 +27,14 @@ import RedCubeCore
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     }
 
+    /// Where an alert window of this size belongs. The icon may be hidden by a full-screen app or the notch.
+    func alertFrame(_ size: NSSize) -> NSRect {
+        let window = item.button?.window
+        let icon = window.flatMap { $0.occlusionState.contains(.visible) && $0.screen != nil ? $0.frame : nil }
+        let screen = (icon == nil ? nil : window?.screen) ?? NSScreen.main
+        return AlertPopup.frame(size: size, icon: icon, visible: screen?.visibleFrame ?? .zero)
+    }
+
     @objc private func toggle() {
         popover.isShown ? popover.close() : showHistory()
     }

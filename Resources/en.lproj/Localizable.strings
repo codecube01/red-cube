@@ -86,3 +86,11 @@
 "menu.paste" = "Paste";
 "menu.selectAll" = "Select All";
 "menu.close" = "Close";
+
+/* Alert style */
+"settings.alerts" = "Alerts";
+"settings.alerts.popup" = "Window at the icon";
+"settings.alerts.system" = "macOS notifications";
+"settings.alerts.try" = "Try It";
+"alert.sample.title" = "git is not responding";
+"alert.sample.body" = "This is a test: >10s";

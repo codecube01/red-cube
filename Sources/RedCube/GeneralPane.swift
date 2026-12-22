@@ -51,9 +51,26 @@ struct GeneralPane: View {
                     HStack {
                         Text(problem ?? "").font(.caption).foregroundStyle(.secondary)
                         Spacer()
-                        Button(texts.t("settings.apply")) { attempt { try model.save(edited) } }
+                        Button(texts.t("settings.apply")) {
+                            attempt {
+                                try model.save(edited)
+                                reload()
+                            }
+                        }
                             .keyboardShortcut(.defaultAction)
                             .disabled(problem != nil)
+                    }
+                }
+            }
+            Section {
+                Picker(texts.t("settings.alerts"), selection: Binding(get: { model.engine.config.alertStyle }, set: { setAlertStyle($0) })) {
+                    Text(texts.t("settings.alerts.popup")).tag(AlertStyle.popup)
+                    Text(texts.t("settings.alerts.system")).tag(AlertStyle.system)
+                }
+                HStack {
+                    Spacer()
+                    Button(texts.t("settings.alerts.try")) {
+                        model.notifier.send(.init(title: texts.t("alert.sample.title"), body: texts.t("alert.sample.body"), health: .red))
                     }
                 }
             }
@@ -106,7 +123,10 @@ struct GeneralPane: View {
                 Button(texts.t("settings.cancel"), role: .cancel) { commands = nil }.keyboardShortcut(.cancelAction)
                 // No default shortcut: running foreign commands should take a deliberate click.
                 Button(texts.t("settings.import.confirm")) {
-                    attempt { try model.confirmImport() }
+                    attempt {
+                        try model.confirmImport()
+                        reload()
+                    }
                     commands = nil
                 }
             }
@@ -129,10 +149,17 @@ struct GeneralPane: View {
     private func attempt(_ action: () throws -> Void) {
         do {
             try action()
-            reload()
         } catch {
             failure = texts.error(error)
         }
+    }
+
+    private func setAlertStyle(_ style: AlertStyle) {
+        var config = model.engine.config
+        config.alertStyle = style
+        attempt { try model.save(config) }
+        model.notifier.requestPermission()
+        checkSystem()
     }
 
     private func setLogin(_ on: Bool) {
@@ -149,7 +176,11 @@ struct GeneralPane: View {
         panel.allowedContentTypes = [.json]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         attempt {
-            if case .needsConfirmation(let items) = try model.importConfig(Data(contentsOf: url)) { commands = CommandList(items: items) }
+            if case .needsConfirmation(let items) = try model.importConfig(Data(contentsOf: url)) {
+                commands = CommandList(items: items)
+            } else {
+                reload()
+            }
         }
     }
 

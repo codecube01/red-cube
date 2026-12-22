@@ -9,7 +9,7 @@ import Testing
     var onClick: (() -> Void)?
     func requestPermission() {}
     func isAllowed() async -> Bool { true }
-    func send(title: String, body: String) {}
+    func send(_ alert: Texts.Alert) {}
 }
 
 /// Not a check: set REDCUBE_SHEETS=<folder> to render every window in both themes with sample data.
@@ -79,8 +79,15 @@ import Testing
         let history = HistoryViewController(engine: model.engine) {}
         try await save(history, "history", size: NSSize(width: 460, height: 380))
         try await save(NSHostingController(rootView: TargetsPane(model: model)), "targets", size: NSSize(width: 460, height: 360))
-        try await save(NSHostingController(rootView: GeneralPane(model: model)), "general", size: NSSize(width: 460, height: 240))
+        try await save(NSHostingController(rootView: GeneralPane(model: model)), "general", size: NSSize(width: 460, height: 340))
         try await save(NSHostingController(rootView: TargetForm(target: model.engine.config.targets[3]) { _ in }), "form", size: NSSize(width: 440, height: 330))
         model.engine.stop()
+        let popup = AlertPopup(playsSound: false) { NSRect(origin: NSPoint(x: -20000, y: -20000), size: $0) }
+        popup.send(.init(title: texts.t("alert.down.one", "git"), body: ">10s", health: .red))
+        popup.send(.init(title: texts.t("alert.up.one", "ya"), body: "", health: .green))
+        let controller = NSViewController()
+        controller.view = try #require(popup.panel.contentView)
+        try await save(controller, "popup", size: popup.panel.frame.size)
+        popup.close()
     }
 }

@@ -6,7 +6,7 @@ import UserNotifications
     /// Shows the system prompt once; macOS remembers the answer.
     func requestPermission()
     func isAllowed() async -> Bool
-    func send(title: String, body: String)
+    func send(_ alert: Texts.Alert)
 }
 
 @MainActor final class SystemNotifier: NSObject, Notifier, UNUserNotificationCenterDelegate {
@@ -27,10 +27,10 @@ import UserNotifications
         return status == .authorized || status == .provisional
     }
 
-    func send(title: String, body: String) {
+    func send(_ alert: Texts.Alert) {
         let content = UNMutableNotificationContent()
-        content.title = title
-        content.body = body
+        content.title = alert.title
+        content.body = alert.body
         content.sound = .default
         let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
         Task {

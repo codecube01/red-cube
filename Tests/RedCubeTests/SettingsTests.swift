@@ -8,7 +8,7 @@ import Testing
     var onClick: (() -> Void)?
     func requestPermission() {}
     func isAllowed() async -> Bool { true }
-    func send(title: String, body: String) {}
+    func send(_ alert: Texts.Alert) {}
 }
 
 @Suite struct TargetDraftTests {

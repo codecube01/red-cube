@@ -67,16 +67,19 @@ private struct FileConfig: Codable {
     var version = 1
     let intervalSeconds: Int
     let slowThresholdMs: Int
+    let alertStyle: AlertStyle?
     let targets: [FileTarget]
 
     init(_ config: Config) {
         intervalSeconds = config.intervalSeconds
         slowThresholdMs = config.slowThresholdMs
+        alertStyle = config.alertStyle
         targets = config.targets.map(FileTarget.init)
     }
 
     func config() throws -> Config {
-        Config(intervalSeconds: intervalSeconds, slowThresholdMs: slowThresholdMs, targets: try targets.map { try $0.target() })
+        Config(intervalSeconds: intervalSeconds, slowThresholdMs: slowThresholdMs, targets: try targets.map { try $0.target() },
+               alertStyle: alertStyle ?? .popup)
     }
 }
 

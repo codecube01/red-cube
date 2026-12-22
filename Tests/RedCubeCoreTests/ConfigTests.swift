@@ -7,6 +7,7 @@ private let example = """
   "version": 1,
   "intervalSeconds": 10,
   "slowThresholdMs": 1500,
+  "alertStyle": "system",
   "targets": [
     { "name": "ya", "enabled": true, "type": "url", "url": "https://ya.ru" },
     { "name": "git", "enabled": true, "type": "url", "url": "https://git.example.com", "proxy": "socks5h://127.0.0.1:1080" },
@@ -51,6 +52,15 @@ private func json(target: String) -> String {
         let written = try #require(JSONSerialization.jsonObject(with: data) as? NSDictionary)
         let source = try #require(JSONSerialization.jsonObject(with: Data(example.utf8)) as? NSDictionary)
         #expect(written == source)
+    }
+
+    @Test func alertStyleIsOptional() throws {
+        #expect(try decode(example).alertStyle == .system)
+        #expect(try decode(json(target: #"{"name":"a","type":"url","url":"https://ya.ru"}"#)).alertStyle == .popup)
+        #expect(Config.default.alertStyle == .popup)
+        #expect(throws: ConfigError.malformed) {
+            try decode(#"{"version":1,"intervalSeconds":10,"slowThresholdMs":1500,"alertStyle":"smoke","targets":[]}"#)
+        }
     }
 
     @Test func enabledDefaultsToTrue() throws {

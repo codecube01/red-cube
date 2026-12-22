@@ -3,7 +3,7 @@ import RedCubeCore
 
 /// All words the user sees. Keys are read from Localizable.strings of the given bundle.
 @MainActor struct Texts {
-    struct Alert: Equatable { let title: String; let body: String }
+    struct Alert: Equatable { let title: String; let body: String; var health: Health? = nil }
 
     static var shared = Texts(bundle: .main)
     let bundle: Bundle
@@ -36,18 +36,19 @@ import RedCubeCore
         switch event {
         case .down(let cells):
             if cells.count == 1 {
-                return Alert(title: t("alert.down.one", cells[0].name), body: cells[0].outcome.reason.map(reason) ?? "")
+                return Alert(title: t("alert.down.one", cells[0].name), body: cells[0].outcome.reason.map(reason) ?? "", health: .red)
             }
             let list = cells.map { "\($0.name) (\($0.outcome.reason.map(reason) ?? "?"))" }
-            return Alert(title: t("alert.down.many", cells.count), body: list.joined(separator: ", "))
+            return Alert(title: t("alert.down.many", cells.count), body: list.joined(separator: ", "), health: .red)
         case .recovered(let cells):
+            let health: Health = cells.contains { $0.outcome.health == .violet } ? .violet : .green
             let partial = { (c: Cell) in c.outcome.health == .violet ? count(c.outcome) : nil }
             if cells.count == 1 {
                 let title = partial(cells[0]).map { t("alert.up.partial", cells[0].name, $0) } ?? t("alert.up.one", cells[0].name)
-                return Alert(title: title, body: "")
+                return Alert(title: title, body: "", health: health)
             }
             let list = cells.map { c in partial(c).map { "\(c.name) (\($0))" } ?? c.name }
-            return Alert(title: t("alert.up.many", cells.count), body: list.joined(separator: ", "))
+            return Alert(title: t("alert.up.many", cells.count), body: list.joined(separator: ", "), health: health)
         }
     }
 

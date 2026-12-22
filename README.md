@@ -1,6 +1,6 @@
 # RedCube
 
-A macOS menu bar app that checks your addresses in the background. The cube turns red and a notification arrives when something goes down. Click the cube to see the last hour.
+A macOS menu bar app that checks your addresses in the background. The cube turns red and an alert drops from it when something goes down. Click the cube to see the last hour.
 
 <img src="docs/screenshot.png" width="405" alt="The RedCube window: git is not responding, other targets are fine">
 
@@ -12,7 +12,7 @@ A macOS menu bar app that checks your addresses in the background. The cube turn
 | Red with `!` | an address or a whole group is down |
 | Gray | paused, no targets, or no results yet |
 
-You get one notification when a target goes down and one when it is back. Yellow and violet only change the cube.
+You get one alert when a target goes down and one when it is back: a small window at the cube, or a macOS notification if you choose so in the settings. Yellow and violet only change the cube.
 
 ## Build
 
@@ -25,7 +25,7 @@ open build/RedCube.app
 
 Move the app to `/Applications` before you turn on "Start at login". Run the tests with `scripts/test.sh`.
 
-If you dismissed the notification prompt, turn notifications on in System Settings → Notifications → RedCube.
+If you chose macOS notifications and dismissed the prompt, turn notifications on in System Settings → Notifications → RedCube.
 
 ## Targets
 
@@ -43,6 +43,7 @@ Settings live in `~/Library/Application Support/RedCube/config.json`. Import and
   "version": 1,
   "intervalSeconds": 10,
   "slowThresholdMs": 1500,
+  "alertStyle": "popup",
   "targets": [
     { "name": "ya", "enabled": true, "type": "url", "url": "https://ya.ru" },
     { "name": "git", "enabled": true, "type": "url", "url": "https://git.example.com", "proxy": "socks5h://127.0.0.1:1080" },
@@ -52,13 +53,14 @@ Settings live in `~/Library/Application Support/RedCube/config.json`. Import and
 }
 ```
 
+- `alertStyle` is `popup` or `system`.
 - Use full paths in commands: the app does not see the `PATH` of your terminal.
 - Import shows every command in the file and runs nothing until you confirm.
 - A password inside a proxy address is stored as plain text, is included in exports, and is visible to other processes on your Mac while a check runs.
 
 ## По-русски
 
-RedCube живёт в строке меню macOS и в фоне проверяет ваши адреса. Если что-то упало, кубик краснеет и приходит одно уведомление, ещё одно придёт, когда цель поднимется. По клику видна история за последний час, цели меняются в настройках.
+RedCube живёт в строке меню macOS и в фоне проверяет ваши адреса. Если что-то упало, кубик краснеет и из-под него выезжает окно с причиной, ещё одно появится, когда цель поднимется. Вместо окна можно выбрать уведомления macOS. По клику видна история за последний час, цели меняются в настройках.
 
 Сборка без Xcode, нужны только Command Line Tools: `scripts/build.sh`, готовое приложение появится в `build/RedCube.app`. Интерфейс на русском или английском, по языку системы.
 
