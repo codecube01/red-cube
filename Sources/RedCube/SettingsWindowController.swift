@@ -10,8 +10,10 @@ import SwiftUI
     @objc func show() {
         let window = self.window ?? make()
         self.window = window
-        NSApp.activate()
+        NSApp.comeForward()
         window.makeKeyAndOrderFront(nil)
+        // If the system still keeps another app active, the window must at least not open behind it.
+        window.orderFrontRegardless()
     }
 
     func make(page: SettingsView.Page = .general) -> NSWindow {
@@ -26,4 +28,9 @@ import SwiftUI
         window.setFrameAutosaveName("Settings")
         return window
     }
+}
+
+extension NSApplication {
+    /// The plain `activate()` only asks, and macOS refuses it to an app that lives in the menu bar.
+    func comeForward() { activate(ignoringOtherApps: true) }
 }
