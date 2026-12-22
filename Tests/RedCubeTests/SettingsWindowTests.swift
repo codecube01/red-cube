@@ -89,4 +89,81 @@ import Testing
         window.close()
         #expect(model.engine.config.targets.map(\.name) == ["bb"])
     }
+
+    /// Rows: general, alerts, the header, then the targets.
+    private func select(row: Int) async throws {
+        let table = try #require(views(NSTableView.self, in: window.contentView!).first)
+        table.selectRowIndexes([row], byExtendingSelection: false)
+        try await Task.sleep(for: .milliseconds(300))
+    }
+
+    private var fields: [String] {
+        views(NSTextField.self, in: window.contentView!).filter(\.isEditable).map(\.stringValue)
+    }
+
+    @Test func wrongNumberWaitsOnItsPage() async throws {
+        open(.general)
+        try await type("3", over: "10")
+        try await select(row: 1)
+        try await select(row: 0)
+        #expect(fields == ["3", "1500"])
+        #expect(model.engine.config.intervalSeconds == 10)
+    }
+
+    @Test func wrongTargetWaitsOnItsPage() async throws {
+        open(.target(model.engine.config.targets[0].id))
+        try await type("xx", over: "aa")
+        try await type("a.example.com", over: "https://a.example.com")
+        try await select(row: 4)
+        #expect(fields.first == "bb")
+        try await select(row: 3)
+        #expect(fields.prefix(2).contains("a.example.com"))
+    }
+
+    @Test func newTargetWaitsOnItsPage() async throws {
+        open(.newTarget)
+        try await type("cc", over: "")
+        try await select(row: 0)
+        try await select(row: 5)
+        #expect(fields.first == "cc")
+        #expect(model.engine.config.targets.count == 2)
+    }
+
+    @Test func savedCountGrowsOnlyWithSavedChanges() {
+        let edits = controller.edits
+        let target = model.engine.config.targets[0]
+        edits.commit()
+        edits.type("3", in: .interval)
+        edits.commit()
+        #expect(edits.savedCount == 0)
+        #expect(edits.problems[.interval] != nil)
+        edits.type("30", in: .interval)
+        #expect(edits.problems.isEmpty)
+        var draft = edits.draft(of: target)
+        draft.name = " aa "
+        edits.edit(target, draft)
+        edits.commit()
+        #expect(edits.savedCount == 1)
+        #expect(model.engine.config.intervalSeconds == 30)
+        #expect(edits.draft(of: target).name == "aa")
+        edits.change(target.id) { $0.enabled = false }
+        #expect(edits.savedCount == 2)
+    }
+
+    @Test func newTargetStaysWhenItCannotBeWritten() throws {
+        let edits = controller.edits
+        var draft = TargetDraft()
+        draft.name = "cc"
+        draft.url = "https://c.example.com"
+        edits.newTarget = draft
+        try FileManager.default.removeItem(at: dir)
+        try Data().write(to: dir)
+        #expect(edits.add() == nil)
+        #expect(edits.failure != nil)
+        #expect(edits.newTarget == draft)
+        try FileManager.default.removeItem(at: dir)
+        #expect(edits.add() != nil)
+        #expect(edits.newTarget == nil)
+        #expect(model.engine.config.targets.map(\.name) == ["aa", "bb", "cc"])
+    }
 }

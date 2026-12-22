@@ -111,3 +111,6 @@
 "state.ms" = "Отвечает за %d мс";
 "state.hosts" = "хосты %@";
 "state.down" = "Не отвечает: %@";
+"settings.saved" = "Сохранено";
+"settings.revert" = "Вернуть как было";
+"settings.discard" = "Не добавлять";

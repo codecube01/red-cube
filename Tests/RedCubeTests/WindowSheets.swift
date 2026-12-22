@@ -71,6 +71,17 @@ import Testing
                              (.target(targets[2].id), "group"), (.newTarget, "new")] {
             try await save(settings.make(page: page), name)
         }
+        let window = settings.make(page: .target(targets[0].id))
+        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+        window.orderFrontRegardless()
+        try await Task.sleep(for: .milliseconds(300))
+        settings.edits.type("3", in: .interval)
+        var draft = settings.edits.draft(of: targets[0])
+        draft.url = "ya.ru"
+        settings.edits.edit(targets[0], draft)
+        settings.edits.commit()
+        settings.edits.change(targets[1].id) { $0.name = "facebook" }
+        try await save(window, "unsaved")
         let history = NSWindow(contentViewController: HistoryViewController(engine: model.engine) {})
         history.isReleasedWhenClosed = false
         history.styleMask = [.titled, .fullSizeContentView]

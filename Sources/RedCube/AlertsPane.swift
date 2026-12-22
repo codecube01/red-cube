@@ -4,8 +4,8 @@ import SwiftUI
 
 struct AlertsPane: View {
     let model: AppModel
+    let edits: SettingsEdits
     @State private var isAllowed = true
-    @State private var failure: String?
     private let texts = Texts.shared
 
     var body: some View {
@@ -36,7 +36,6 @@ struct AlertsPane: View {
         .settingsForm()
         .task { await check() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await check() } }
-        .alert(texts.t("settings.failed"), isPresented: isPresent($failure)) {} message: { Text(failure ?? "") }
     }
 
     private func option(_ title: String, _ hint: String) -> some View {
@@ -50,9 +49,7 @@ struct AlertsPane: View {
     private func check() async { isAllowed = await model.notifier.isAllowed() }
 
     private func set(_ style: AlertStyle) {
-        var config = model.engine.config
-        config.alertStyle = style
-        do { try model.save(config) } catch { failure = texts.error(error) }
+        edits.change { $0.alertStyle = style }
         Task {
             // The old answer until the person has replied would be a false warning.
             await model.notifier.requestPermission()

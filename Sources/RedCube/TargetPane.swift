@@ -4,31 +4,31 @@ import SwiftUI
 /// One target. An existing one is saved on Return or when a field loses the focus, a new one with a button.
 struct TargetPane: View {
     let model: AppModel
-    let edits: PendingEdits
+    let edits: SettingsEdits
+    /// `nil` for a target that is not added yet.
     let target: Target?
-    let onSave: (Target) -> Void
-    var onEnable: @MainActor (Bool) -> Void = { _ in }
-    var onDelete: () -> Void = {}
+    var onAdd: () -> Void = {}
+    /// Also drops a new target.
+    let onDelete: () -> Void
 
-    @State private var draft: TargetDraft
-    @State private var isTouched = false
     @FocusState private var focus: Field?
     private let texts = Texts.shared
 
     private enum Field { case name, source, proxy }
 
-    init(model: AppModel, edits: PendingEdits, target: Target?, onSave: @escaping (Target) -> Void,
-         onEnable: @escaping @MainActor (Bool) -> Void = { _ in }, onDelete: @escaping () -> Void = {}) {
-        self.model = model
-        self.edits = edits
-        self.target = target
-        self.onSave = onSave
-        self.onEnable = onEnable
-        self.onDelete = onDelete
-        _draft = State(initialValue: target.map(TargetDraft.init) ?? TargetDraft())
+    private var draft: TargetDraft { target.map(edits.draft) ?? edits.newTarget ?? TargetDraft() }
+
+    private func binding<T>(_ path: WritableKeyPath<TargetDraft, T>) -> Binding<T> {
+        Binding(get: { draft[keyPath: path] }, set: { value in
+            var draft = draft
+            draft[keyPath: path] = value
+            if let target { edits.edit(target, draft) } else { edits.newTarget = draft == TargetDraft() ? nil : draft }
+        })
     }
 
     private var problem: String? {
+        if let target { return edits.problems[.target(target.id)] }
+        guard let draft = edits.newTarget else { return nil }
         do { _ = try draft.target(); return nil } catch { return texts.error(error) }
     }
 
@@ -36,14 +36,14 @@ struct TargetPane: View {
         Form {
             if let target { Section { status(target) } }
             Section {
-                TextField(texts.t("settings.name"), text: $draft.name, prompt: Text(verbatim: "git")).focused($focus, equals: .name)
-                Picker(texts.t("settings.kind"), selection: $draft.kind) {
+                TextField(texts.t("settings.name"), text: binding(\.name), prompt: Text(verbatim: "git")).focused($focus, equals: .name)
+                Picker(texts.t("settings.kind"), selection: binding(\.kind)) {
                     Text(texts.t("settings.kind.url")).tag(TargetDraft.Kind.url)
                     Text(texts.t("settings.kind.hosts")).tag(TargetDraft.Kind.hosts)
                     Text(texts.t("settings.kind.command")).tag(TargetDraft.Kind.command)
                 }
                 source
-                TextField(texts.t("settings.proxy"), text: $draft.proxy, prompt: Text(texts.t("settings.proxy.none"))).focused($focus, equals: .proxy)
+                TextField(texts.t("settings.proxy"), text: binding(\.proxy), prompt: Text(texts.t("settings.proxy.none"))).focused($focus, equals: .proxy)
             } footer: {
                 if hasFooter { footer }
             }
@@ -56,18 +56,10 @@ struct TargetPane: View {
             }
         }
         .settingsForm()
-        .onSubmit(commit)
-        .onChange(of: focus) { if target != nil { commit() } }
-        .onChange(of: draft) { isTouched = true }
-        .onChange(of: draft.kind) { if target != nil { commit() } }
-        .onAppear {
-            if let target { edits[target.id] = commit } else { focus = .name }
-        }
-        .onDisappear {
-            guard let target else { return }
-            commit()
-            edits[target.id] = nil
-        }
+        .onSubmit { target == nil ? onAdd() : edits.commit() }
+        .onChange(of: focus) { edits.commit() }
+        .onAppear { if target == nil { focus = .name } }
+        .onDisappear { edits.commit() }
     }
 
     private func status(_ target: Target) -> some View {
@@ -75,7 +67,7 @@ struct TargetPane: View {
             Image(nsImage: CubeIcon.image(model.health(of: target), size: 32)).accessibilityHidden(true)
             Text(texts.state(model, target)).font(.headline).lineLimit(2)
             Spacer()
-            Toggle(texts.t("settings.enabled"), isOn: Binding(get: { target.enabled }, set: { onEnable($0) }))
+            Toggle(texts.t("settings.enabled"), isOn: Binding(get: { target.enabled }, set: { on in edits.change(target.id) { $0.enabled = on } }))
                 .toggleStyle(.switch)
                 .labelsHidden()
         }
@@ -85,11 +77,11 @@ struct TargetPane: View {
     @ViewBuilder private var source: some View {
         switch draft.kind {
         case .url:
-            TextField(texts.t("settings.url"), text: $draft.url, prompt: Text(verbatim: "https://example.com")).focused($focus, equals: .source)
+            TextField(texts.t("settings.url"), text: binding(\.url), prompt: Text(verbatim: "https://example.com")).focused($focus, equals: .source)
         case .hosts:
             VStack(alignment: .leading, spacing: 6) {
                 Text(texts.t("settings.hosts"))
-                TextEditor(text: $draft.hosts)
+                TextEditor(text: binding(\.hosts))
                     .font(.system(.body, design: .monospaced))
                     .multilineTextAlignment(.leading)
                     .scrollContentBackground(.hidden)
@@ -99,18 +91,22 @@ struct TargetPane: View {
                     .accessibilityLabel(texts.t("settings.hosts"))
             }
         case .command:
-            TextField(texts.t("settings.command"), text: $draft.command, prompt: Text(verbatim: "/usr/local/bin/list-hosts")).focused($focus, equals: .source)
+            TextField(texts.t("settings.command"), text: binding(\.command), prompt: Text(verbatim: "/usr/local/bin/list-hosts")).focused($focus, equals: .source)
         }
     }
 
     private var hasFooter: Bool {
-        target == nil || draft.kind != .url || (isTouched && problem != nil)
+        target == nil || draft.kind != .url || problem != nil
     }
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if isTouched, let problem {
-                Label(target == nil ? problem : texts.t("settings.unsaved", problem), systemImage: "exclamationmark.circle").foregroundStyle(.red)
+            if let problem {
+                HStack(alignment: .firstTextBaseline) {
+                    Label(target == nil ? problem : texts.t("settings.unsaved", problem), systemImage: "exclamationmark.circle").foregroundStyle(.red)
+                    Spacer()
+                    if let target { Button(texts.t("settings.revert")) { edits.revert(target.id) } }
+                }
             }
             if let error = target.flatMap({ model.engine.commandErrors[$0.id] }) {
                 Label(texts.commandError(error), systemImage: "exclamationmark.triangle").foregroundStyle(.red)
@@ -121,26 +117,18 @@ struct TargetPane: View {
             case .command: Text(texts.t("settings.command.hint"))
             }
             if target == nil {
-                Button(texts.t("settings.add"), action: commit)
-                    .buttonStyle(.borderedProminent)
-                    .disabled(problem != nil)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(.top, 8)
+                HStack {
+                    Spacer()
+                    Button(texts.t("settings.cancel"), action: onDelete)
+                    Button(texts.t("settings.add"), action: onAdd)
+                        .buttonStyle(.borderedProminent)
+                        .disabled(edits.newTarget == nil || problem != nil)
+                }
+                .padding(.top, 8)
             }
         }
         .font(.callout)
         .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func commit() {
-        guard var new = try? draft.target() else { return }
-        if let id = target?.id {
-            // This may run late: the target can be gone, and its switch is saved on its own.
-            guard let target = model.engine.config.targets.first(where: { $0.id == id }) else { return }
-            new = Target(id: target.id, name: new.name, enabled: target.enabled, kind: new.kind, proxy: new.proxy)
-            guard !new.sameContent(as: target) else { return }
-        }
-        onSave(new)
     }
 }

@@ -1,23 +1,15 @@
 import AppKit
 import SwiftUI
 
-/// Edits that are typed but not saved yet. Neither closing the window nor quitting takes the focus
-/// from a field, so the window controller asks for them itself.
-@MainActor final class PendingEdits {
-    private var commits: [AnyHashable: () -> Void] = [:]
-    subscript(key: AnyHashable) -> (() -> Void)? {
-        get { commits[key] }
-        set { commits[key] = newValue }
-    }
-    func commit() { for commit in Array(commits.values) { commit() } }
-}
-
 @MainActor final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let model: AppModel
-    private let edits = PendingEdits()
+    let edits: SettingsEdits
     private var window: NSWindow?
 
-    init(model: AppModel) { self.model = model }
+    init(model: AppModel) {
+        self.model = model
+        edits = SettingsEdits(model: model)
+    }
 
     @objc func show() {
         let window = self.window ?? make()
@@ -28,7 +20,7 @@ import SwiftUI
         window.orderFrontRegardless()
     }
 
-    /// Saves what is typed in the open page, if it is valid.
+    /// Neither closing the window nor quitting takes the focus from a field, so both come here.
     func commit() { edits.commit() }
 
     func windowWillClose(_ notification: Notification) { commit() }

@@ -6,9 +6,8 @@ struct SettingsView: View {
     enum Page: Hashable { case general, alerts, target(UUID), newTarget }
 
     let model: AppModel
-    let edits: PendingEdits
+    @Bindable var edits: SettingsEdits
     @State var page: Page? = .general
-    @State private var failure: String?
     @State private var deleting: Target?
     private let texts = Texts.shared
 
@@ -23,9 +22,10 @@ struct SettingsView: View {
         } detail: {
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay(alignment: .bottom) { SavedMark(count: edits.savedCount) }
         }
         .navigationSplitViewStyle(.balanced)
-        .alert(texts.t("settings.failed"), isPresented: isPresent($failure)) {} message: { Text(failure ?? "") }
+        .alert(texts.t("settings.failed"), isPresented: isPresent($edits.failure)) {} message: { Text(edits.failure ?? "") }
         .confirmationDialog(texts.t("settings.delete.question", deleting?.name ?? ""), isPresented: isPresent($deleting), presenting: deleting) { target in
             Button(texts.t("settings.delete"), role: .destructive) { delete(target.id) }
         }
@@ -33,25 +33,34 @@ struct SettingsView: View {
 
     private var sidebar: some View {
         List(selection: $page) {
-            Label(texts.t("settings.general"), systemImage: "gearshape").tag(Page.general)
+            HStack {
+                Label(texts.t("settings.general"), systemImage: "gearshape")
+                unsavedMark(edits.problems[.interval] ?? edits.problems[.threshold])
+            }
+            .tag(Page.general)
             Label(texts.t("settings.alerts"), systemImage: "bell.badge").tag(Page.alerts)
             Section(texts.t("settings.targets")) {
                 ForEach(targets) { target in
-                    Label {
-                        Text(target.name)
-                    } icon: {
-                        Image(nsImage: CubeIcon.image(model.health(of: target), size: 16))
+                    HStack {
+                        Label {
+                            Text(target.name)
+                        } icon: {
+                            Image(nsImage: CubeIcon.image(model.health(of: target), size: 16))
+                        }
+                        .opacity(target.enabled ? 1 : 0.5)
+                        unsavedMark(edits.problems[.target(target.id)])
                     }
-                    .opacity(target.enabled ? 1 : 0.5)
                     .tag(Page.target(target.id))
                     .contextMenu {
-                        Button(texts.t(target.enabled ? "settings.turnOff" : "settings.turnOn")) { setEnabled(target.id, !target.enabled) }
+                        Button(texts.t(target.enabled ? "settings.turnOff" : "settings.turnOn")) { edits.change(target.id) { $0.enabled.toggle() } }
                         Button(texts.t("settings.delete"), role: .destructive) { deleting = target }
                     }
                 }
-                .onMove { from, to in change { $0.move(fromOffsets: from, toOffset: to) } }
-                if page == .newTarget {
-                    Label(texts.t("settings.new"), systemImage: "plus.circle.dashed").tag(Page.newTarget)
+                .onMove { from, to in edits.change { $0.targets.move(fromOffsets: from, toOffset: to) } }
+                if page == .newTarget || edits.newTarget != nil {
+                    Label(texts.t("settings.new"), systemImage: "plus.circle.dashed")
+                        .tag(Page.newTarget)
+                        .contextMenu { Button(texts.t("settings.discard"), role: .destructive, action: discard) }
                 }
             }
         }
@@ -75,16 +84,13 @@ struct SettingsView: View {
         case .general, nil:
             GeneralPane(model: model, edits: edits).navigationTitle(texts.t("settings.general"))
         case .alerts:
-            AlertsPane(model: model).navigationTitle(texts.t("settings.alerts"))
+            AlertsPane(model: model, edits: edits).navigationTitle(texts.t("settings.alerts"))
         case .newTarget:
-            TargetPane(model: model, edits: edits, target: nil) { new in
-                change { $0.append(new) }
-                page = .target(new.id)
-            }
-            .navigationTitle(texts.t("settings.new"))
+            TargetPane(model: model, edits: edits, target: nil, onAdd: { if let id = edits.add() { page = .target(id) } }, onDelete: discard)
+                .navigationTitle(texts.t("settings.new"))
         case .target(let id):
             if let target = targets.first(where: { $0.id == id }) {
-                TargetPane(model: model, edits: edits, target: target, onSave: { new in replace(id, new) }, onEnable: { setEnabled(id, $0) }, onDelete: { deleting = target })
+                TargetPane(model: model, edits: edits, target: target, onDelete: { deleting = target })
                     .id(id)
                     .navigationTitle(target.name)
             } else {
@@ -94,31 +100,68 @@ struct SettingsView: View {
         }
     }
 
-    private func replace(_ id: UUID, _ new: Target) {
-        change { list in
-            guard let index = list.firstIndex(where: { $0.id == id }) else { return }
-            list[index] = new
+    /// Marks a page with an edit that could not be saved.
+    @ViewBuilder private func unsavedMark(_ problem: String?) -> some View {
+        if let problem {
+            Spacer()
+            Image(systemName: "exclamationmark.circle.fill")
+                .foregroundStyle(.red)
+                .help(texts.t("settings.unsaved", problem))
+                .accessibilityLabel(texts.t("settings.unsaved", problem))
         }
     }
 
-    private func setEnabled(_ id: UUID, _ enabled: Bool) {
-        change { list in
-            guard let index = list.firstIndex(where: { $0.id == id }) else { return }
-            list[index].enabled = enabled
-        }
+    private func discard() {
+        edits.newTarget = nil
+        if page == .newTarget { page = .general }
     }
 
     private func delete(_ id: UUID) {
-        guard let index = targets.firstIndex(where: { $0.id == id }) else { return }
-        change { $0.remove(at: index) }
+        guard let index = targets.firstIndex(where: { $0.id == id }), edits.change({ $0.targets.remove(at: index) }) else { return }
+        edits.revert(id)
         guard page == .target(id) else { return }
         page = targets.isEmpty ? .general : .target(targets[min(index, targets.count - 1)].id)
     }
+}
 
-    private func change(_ edit: (inout [Target]) -> Void) {
-        var config = model.engine.config
-        edit(&config.targets)
-        do { try model.save(config) } catch { failure = texts.error(error) }
+/// "Saved" for a moment after every change.
+private struct SavedMark: View {
+    let count: Int
+    @State private var isShown = false
+    @State private var seen: Int
+    @Environment(\.accessibilityReduceMotion) private var isStill
+
+    init(count: Int) {
+        self.count = count
+        _seen = State(initialValue: count)
+    }
+
+    var body: some View {
+        Label {
+            Text(Texts.shared.t("settings.saved"))
+        } icon: {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+        }
+        .font(.callout.weight(.medium))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(.regularMaterial, in: .capsule)
+        .overlay { Capsule().strokeBorder(.separator) }
+        .padding(.bottom, 16)
+        .opacity(isShown ? 1 : 0)
+        .offset(y: isShown || isStill ? 0 : 8)
+        .animation(.easeOut(duration: 0.2), value: isShown)
+        .allowsHitTesting(false)
+        .accessibilityHidden(!isShown)
+        .task(id: count) {
+            guard count != seen else { return }
+            seen = count
+            isShown = true
+            AccessibilityNotification.Announcement(Texts.shared.t("settings.saved")).post()
+            // A newer change cancels this wait and starts its own.
+            guard (try? await Task.sleep(for: .seconds(1.8))) != nil else { return }
+            isShown = false
+        }
     }
 }
 

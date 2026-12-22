@@ -111,3 +111,6 @@
 "state.ms" = "Responds in %d ms";
 "state.hosts" = "hosts %@";
 "state.down" = "Not responding: %@";
+"settings.saved" = "Saved";
+"settings.revert" = "Revert";
+"settings.discard" = "Discard";
