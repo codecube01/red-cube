@@ -2,7 +2,9 @@
 
 A macOS menu bar app that checks your addresses in the background. The cube turns red and an alert drops from it when something goes down. Click the cube to see the last hour.
 
-<img src="docs/screenshot.png" width="405" alt="The RedCube window: git is not responding, other targets are fine">
+<a href="https://github.com/codecube01/red-cube/releases/download/v0.1.0/RedCube-promo.mp4"><img src="docs/promo.gif" width="800" alt="RedCube in 20 seconds: the cube turns red, an alert drops from it, the history shows what went down"></a>
+
+[Video with sound](https://github.com/codecube01/red-cube/releases/download/v0.1.0/RedCube-promo.mp4) (MP4, 10 MB)
 
 ## Features
 
@@ -27,6 +29,8 @@ A macOS menu bar app that checks your addresses in the background. The cube turn
 | Only edges, plain like other icons | paused, no targets, or no results yet |
 
 You get one alert when a target goes down and one when it is back: a small window under the cube that stays until everything is back, or a macOS notification if you choose so in the settings. Yellow and violet only change the cube.
+
+<img src="docs/screenshot.png" width="405" alt="The RedCube window: git is not responding, other targets are fine">
 
 The window shows one strip per target and one bar per check, newest on the right. Point at a bar to see that check, scroll left to go back through the hour.
 
