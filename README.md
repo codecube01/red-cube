@@ -13,6 +13,16 @@ A macOS menu bar app that checks your addresses in the background. The cube turn
 
 You get one alert when a target goes down and one when it is back: a small window under the cube that stays until everything is back, or a macOS notification if you choose so in the settings. Yellow and violet only change the cube.
 
+The window shows one strip per target and one bar per check, newest on the right. Point at a bar to see that check, scroll left to go back through the hour.
+
+## Install
+
+1. Download the `.dmg` from [Releases](https://github.com/codecube01/red-cube/releases/latest), open it and drag RedCube to Applications. You need macOS 14 or later and Apple silicon.
+2. Open RedCube. macOS blocks the first start, because the app is not notarized by Apple.
+3. Go to System Settings → Privacy & Security, scroll down and click **Open Anyway** next to RedCube. This is needed once per version.
+
+RedCube has no Dock icon: look for the cube in the menu bar. If you prefer not to trust a ready-made file, build it yourself.
+
 ## Build
 
 You need macOS 14 or later, Apple silicon and the Command Line Tools (`xcode-select --install`). Xcode is not required.
@@ -61,6 +71,8 @@ Settings live in `~/Library/Application Support/RedCube/config.json`. Import and
 ## По-русски
 
 RedCube живёт в строке меню macOS и в фоне проверяет ваши адреса. Если что-то упало, кубик заливается красным и из-под него выезжает окно с причиной. Оно висит, пока цель не поднимется. Вместо окна можно выбрать уведомления macOS. По клику видна история за последний час, цели меняются в настройках.
+
+Установка: скачайте `.dmg` из [Releases](https://github.com/codecube01/red-cube/releases/latest) и перетащите RedCube в «Программы». Первый запуск macOS заблокирует, потому что приложение не заверено в Apple: откройте Системные настройки → Конфиденциальность и безопасность и нажмите «Всё равно открыть».
 
 Сборка без Xcode, нужны только Command Line Tools: `scripts/build.sh`, готовое приложение появится в `build/RedCube.app`. Интерфейс на русском или английском, по языку системы.
 

@@ -4,6 +4,10 @@ set -euo pipefail
 cd "${0:A:h}/.."
 scripts/build.sh
 APP=build/RedCube.app
+if grep -rqaF "$HOME" "$APP"; then
+    echo "The app contains paths of this Mac, not packing it" >&2
+    exit 1
+fi
 VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Contents/Info.plist")
 DMG="build/RedCube-$VERSION-arm64.dmg"
 STAGE=$(mktemp -d)

@@ -8,6 +8,8 @@ APP=build/RedCube.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/app/release/RedCube "$APP/Contents/MacOS/RedCube"
+# The symbol table holds full paths of the source files, with the name of the user.
+strip -S -x "$APP/Contents/MacOS/RedCube"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp -R Resources/AppIcon.icns Resources/en.lproj Resources/ru.lproj "$APP/Contents/Resources/"
 codesign --force --sign - "$APP"
