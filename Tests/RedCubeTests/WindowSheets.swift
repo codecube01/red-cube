@@ -17,14 +17,15 @@ import Testing
     private let folder = URL(filePath: ProcessInfo.processInfo.environment["REDCUBE_SHEETS"] ?? "/tmp")
 
     /// Asks the window server for the picture: glass and sidebars do not draw into a bitmap.
-    private func save(_ window: NSWindow, _ name: String) async throws {
-        for (theme, appearance) in [("dark", NSAppearance.Name.darkAqua), ("light", .aqua)] {
+    private func save(_ window: NSWindow, _ name: String, themes: [String] = ["dark", "light"]) async throws {
+        for theme in themes {
+            let appearance = theme == "dark" ? NSAppearance.Name.darkAqua : .aqua
             window.appearance = NSAppearance(named: appearance)
             // Below the wallpaper: on a screen, as the capture needs, but out of sight.
             window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
             window.setFrameOrigin(NSPoint(x: 100, y: 100))
             window.orderFrontRegardless()
-            try await Task.sleep(for: .milliseconds(500))
+            try await Task.sleep(for: .milliseconds(400))
             let file = folder.appending(path: "\(name)-\(theme).png").path
             let tool = try Process.run(URL(filePath: "/usr/sbin/screencapture"), arguments: ["-x", "-o", "-l", "\(window.windowNumber)", file])
             while tool.isRunning { try await Task.sleep(for: .milliseconds(20)) }
@@ -100,5 +101,52 @@ import Testing
         try await save(popup.panel, "popup")
         popup.dismiss()
         model.engine.stop()
+    }
+
+    /// The history and the alert with one to ten targets, with a few and with all of them down.
+    @Test(arguments: [false, true]) func counts(isAll: Bool) async throws {
+        let texts = Texts(bundle: try #require(Bundle(url: URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "Resources/\(language).lproj"))))
+        Texts.shared = texts
+        let names = ["google", "ya", "facebook", "git", "admin-panel production", "api", "grp", "billing.example.com", "docs", "status"]
+        let codes: [Int32] = [28, 7, 0, 6]
+        for count in 1...10 {
+            nonisolated(unsafe) var clock = Date(timeIntervalSince1970: 1_798_000_000)
+            nonisolated(unsafe) var step = 0
+            let targets = names.prefix(count).enumerated().map { i, name in
+                Target(name: name, kind: name == "grp" ? .hosts((1...19).map { "h\($0).t\(i).example.com" }) : .url("https://t\(i).example.com"))
+            }
+            let deps = EngineDeps(
+                curl: { url, _ in
+                    let round = await MainActor.run { step }
+                    let i = Int(url.split(separator: ".").first { $0.contains("t") && $0.last!.isNumber }!.filter(\.isNumber)) ?? 0
+                    let isDown = round > 32 && (isAll || i % 4 == 1)
+                    let code = isDown ? codes[i % 4] : 0
+                    return HostResult(host: url, httpCode: isDown ? (code == 0 ? 502 : 0) : 200, ms: 90 + i * 137 + round * 7 % 40, exitCode: code, viaProxy: false)
+                },
+                command: { _ in ProcessResult(exitCode: 1, stdout: "", timedOut: false) },
+                sleep: { _ in
+                    let done = await MainActor.run { step += 1; clock += 10; return step > 40 }
+                    if done { try await Task.sleep(for: .seconds(600)) }
+                },
+                now: { clock }
+            )
+            let engine = Engine(config: Config(intervalSeconds: 10, slowThresholdMs: 1500, targets: targets), deps: deps)
+            engine.start()
+            while step <= 40 { try await Task.sleep(for: .milliseconds(5)) }
+            let name = "\(isAll ? "all" : "few")-\(count)"
+            let list = HistoryViewController(engine: engine) {}
+            let window = NSWindow(contentViewController: list)
+            window.isReleasedWhenClosed = false
+            window.styleMask = [.borderless]
+            window.setContentSize(list.preferredContentSize)
+            try await save(window, "count-history-\(name)", themes: ["dark"])
+            let popup = AlertPopup(playsSound: false) { NSRect(origin: NSPoint(x: 100, y: 100), size: $0) }
+            popup.panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+            let watcher = OutageWatcher(engine: engine, popup: popup, texts: texts)
+            if popup.panel.isVisible { try await save(popup.panel, "count-alert-\(name)", themes: ["dark"]) }
+            withExtendedLifetime(watcher) { popup.dismiss() }
+            engine.stop()
+        }
     }
 }

@@ -100,6 +100,43 @@ private func round(_ i: Int, gitName: String = "git") -> Round {
         #expect(strips.fittingHeight < 520)
     }
 
+    @Test func detailsKeepTheValueOfLongNames() {
+        let outcomes = [Outcome(health: .red, reason: .noConnection), Outcome(health: .violet, ms: 1460, ok: 14, total: 19), Outcome(health: .red, reason: .http(502))]
+        let cells = outcomes.map { Cell(targetID: UUID(), name: "admin-panel production", outcome: $0) }
+        show([Round(finishedAt: start, cells: cells)])
+        for (field, value) in zip(strips.detailFields, ["нет связи", "14/19, 1460", "HTTP 502"]) {
+            #expect(field.stringValue.hasPrefix("adm"))
+            #expect(field.stringValue.hasSuffix("… " + value))
+            #expect(field.intrinsicContentSize.width <= field.frame.width)
+        }
+    }
+
+    @Test func scrollerHasRoomUnderTheBars() {
+        show([round(0)])
+        #expect(strips.barsScroll.frame.height >= CGFloat(strips.names.count) * strips.bars.rowHeight + 8)
+    }
+
+    @Test func headerKeepsItsMargins() async throws {
+        let deps = EngineDeps(curl: { url, _ in HostResult(host: url, httpCode: 0, ms: 1, exitCode: 28, viaProxy: false) },
+                              command: { _ in ProcessResult(exitCode: 0, stdout: "", timedOut: false) },
+                              sleep: { _ in try await Task.sleep(for: .microseconds(100)) }, now: { Date() })
+        let targets = (0..<5).map { Target(name: "t\($0)", kind: .url("https://t\($0).example.com")) }
+        let engine = Engine(config: Config(intervalSeconds: 10, slowThresholdMs: 1500, targets: targets), deps: deps)
+        engine.start()
+        while engine.policy.downSince.count < 5 { try await Task.sleep(for: .milliseconds(5)) }
+        engine.stop()
+        let controller = HistoryViewController(engine: engine) {}
+        window.contentView = controller.view
+        controller.viewWillAppear()
+        window.setContentSize(controller.preferredContentSize)
+        controller.view.layoutSubtreeIfNeeded()
+        let header = controller.header.convert(controller.header.bounds, to: nil)
+        let strips = controller.strips.convert(controller.strips.bounds, to: nil)
+        #expect(controller.header.arrangedSubviews.count == 3)
+        #expect(controller.view.bounds.height - header.maxY >= 14)
+        #expect(header.minY - strips.maxY >= 10)
+    }
+
     @Test func newTargetHasNoBarsInOldRounds() {
         let old = Round(finishedAt: start, cells: [Cell(targetID: ya, name: "ya", outcome: Outcome(health: .green, ms: 1))])
         show([round(1), old])
@@ -140,7 +177,7 @@ private func round(_ i: Int, gitName: String = "git") -> Round {
         let many = (0..<9).map { Cell(targetID: UUID(), name: "t\($0)", outcome: Outcome(health: .red, reason: .dns)) }
         let since = Dictionary(uniqueKeysWithValues: many.map { ($0.targetID, start) })
         let lines = HistoryHeader.lines(cells: many, downSince: since, texts: texts)
-        #expect(lines.count == 6)
-        #expect(lines.last?.name == "и ещё 4")
+        #expect(lines.count == 3)
+        #expect(lines.last?.name == "и ещё 7")
     }
 }

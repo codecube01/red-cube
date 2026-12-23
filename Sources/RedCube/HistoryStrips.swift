@@ -7,8 +7,11 @@ import RedCubeCore
     static let width: CGFloat = 440
     private static let side: CGFloat = 16
     private static let gap: CGFloat = 12
+    private static let detailWidth = (width - side * 2 - 16) / CGFloat(detailColumns)
     private static let detailLimit = 12
-    private static let detailColumns = 4
+    private static let detailColumns = 3
+    /// The scroller lies under the bars, not on them.
+    private static let scrollerRoom: CGFloat = 8
 
     let bars = BarsView()
     let barsScroll: NSScrollView = BarsScrollView()
@@ -22,7 +25,7 @@ import RedCubeCore
     private let rows = FlippedView()
     private let axis = AxisView()
     private let box = DetailBox()
-    private var detailFields: [NSTextField] = []
+    private(set) var detailFields: [NSTextField] = []
     private var rounds: [Round] = []
     private var pointed: (index: Int, row: Int?)?
     /// Bars between the right edge of the view and the newest round.
@@ -57,14 +60,14 @@ import RedCubeCore
     override var isFlipped: Bool { true }
 
     private var rowHeight: CGFloat { names.count > 6 ? 34 : 44 }
-    private var rowsHeight: CGFloat { min(CGFloat(names.count), 10) * rowHeight }
+    private var rowsHeight: CGFloat { min(CGFloat(names.count), 10) * rowHeight + Self.scrollerRoom }
     private var detailRows: Int {
         let count = names.count > Self.detailLimit ? Self.detailLimit : names.count
         return (count + Self.detailColumns - 1) / Self.detailColumns
     }
     private var boxHeight: CGFloat { CGFloat(detailRows) * 18 + 16 }
 
-    var fittingHeight: CGFloat { names.isEmpty ? 0 : rowsHeight + 22 + boxHeight + 14 }
+    var fittingHeight: CGFloat { names.isEmpty ? 0 : rowsHeight + 20 + boxHeight + 14 }
     override var intrinsicContentSize: NSSize { NSSize(width: Self.width, height: fittingHeight) }
 
     func update(_ new: [Round]) {
@@ -115,7 +118,7 @@ import RedCubeCore
         let room = inner - nameWidth - valueWidth - Self.gap * 2
         let barsWidth = floor((room + BarsView.gap) / BarsView.step) * BarsView.step - BarsView.gap
         let barsX = Self.side + nameWidth + Self.gap + room - barsWidth
-        let all = CGFloat(names.count) * rowHeight
+        let all = CGFloat(names.count) * rowHeight + Self.scrollerRoom
         rowsScroll.frame = NSRect(x: 0, y: 0, width: bounds.width, height: rowsHeight)
         rows.frame = NSRect(x: 0, y: 0, width: bounds.width, height: all)
         for row in names.indices {
@@ -130,10 +133,9 @@ import RedCubeCore
         barsScroll.contentView.scroll(to: NSPoint(x: bars.frame.width - barsWidth - distance, y: 0))
         barsScroll.reflectScrolledClipView(barsScroll.contentView)
         axis.frame = NSRect(x: barsX, y: rowsHeight, width: barsWidth, height: 18)
-        box.frame = NSRect(x: Self.side, y: rowsHeight + 22, width: inner, height: boxHeight)
-        let column = (inner - 24) / CGFloat(Self.detailColumns)
+        box.frame = NSRect(x: Self.side, y: rowsHeight + 20, width: inner, height: boxHeight)
         for (i, field) in detailFields.enumerated() {
-            field.frame = NSRect(x: 10 + CGFloat(i % Self.detailColumns) * column, y: 8 + CGFloat(i / Self.detailColumns) * 18, width: column, height: 17)
+            field.frame = NSRect(x: 10 + CGFloat(i % Self.detailColumns) * Self.detailWidth, y: 8 + CGFloat(i / Self.detailColumns) * 18, width: Self.detailWidth, height: 17)
         }
         axis.isHidden = names.isEmpty
         box.isHidden = names.isEmpty
@@ -195,13 +197,23 @@ import RedCubeCore
         let style = NSMutableParagraphStyle()
         style.lineBreakMode = .byTruncatingTail
         let base = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: o.health == .green ? .regular : .semibold)
-        let line = NSMutableAttributedString(string: "\(cell.name) ", attributes: [
-            .font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.secondaryLabelColor, .paragraphStyle: style,
-        ])
-        line.append(NSAttributedString(string: text, attributes: [
+        let result = NSAttributedString(string: text, attributes: [
             .font: base, .foregroundColor: Self.textColor(o.health, quiet: .labelColor), .paragraphStyle: style,
-        ]))
-        return line
+        ])
+        func line(_ name: String) -> NSAttributedString {
+            let line = NSMutableAttributedString(string: "\(name) ", attributes: [
+                .font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.secondaryLabelColor, .paragraphStyle: style,
+            ])
+            line.append(result)
+            return line
+        }
+        // A long name gives way to the value, not the other way round.
+        var name = cell.name[...], full = line(cell.name)
+        while full.size().width > Self.detailWidth - 12, name.count > 1 {
+            name = name.dropLast()
+            full = line(name.trimmingCharacters(in: .whitespaces) + "…")
+        }
+        return full
     }
 
     /// Text needs more contrast than a bar, so its shades differ between the themes.

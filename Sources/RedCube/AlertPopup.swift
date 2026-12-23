@@ -175,7 +175,7 @@ import RedCubeCore
         title.maximumNumberOfLines = 1
         title.lineBreakMode = .byTruncatingTail
         let body = label(alert.body, .systemFont(ofSize: 12), .secondaryLabelColor)
-        body.maximumNumberOfLines = 3
+        body.maximumNumberOfLines = 8
         body.preferredMaxLayoutWidth = Self.width - 32 - 32 - 12
         let time = label(alert.time ?? "", .systemFont(ofSize: 11), .tertiaryLabelColor)
         times.append(time)

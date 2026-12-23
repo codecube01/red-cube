@@ -4,7 +4,7 @@ import RedCubeCore
 
 @MainActor enum HistoryHeader {
     struct Line { let name: String; let since: String }
-    private static let limit = 6
+    private static let limit = 3
 
     /// Red targets with the time they went down; a long list ends with "and N more".
     static func lines(cells: [Cell], downSince: [UUID: Date], texts: Texts) -> [Line] {
@@ -25,7 +25,7 @@ import RedCubeCore
     private let texts = Texts.shared
     let strips = HistoryStrips(texts: .shared)
     private let cube = NSImageView()
-    private let header = NSStackView()
+    let header = NSStackView()
     private let pause = NSButton()
     private var isShown = false
     /// Every opening starts a new observation; the number keeps older ones from piling up.
@@ -47,6 +47,10 @@ import RedCubeCore
         let top = NSStackView(views: [cube, header])
         top.spacing = 10
         top.edgeInsets = NSEdgeInsets(top: 16, left: 14, bottom: 12, right: 16)
+
+        // The insets of a centered row give way to a header taller than the cube.
+        header.topAnchor.constraint(greaterThanOrEqualTo: top.topAnchor, constant: 16).isActive = true
+        header.bottomAnchor.constraint(lessThanOrEqualTo: top.bottomAnchor, constant: -12).isActive = true
 
         pause.target = self
         pause.action = #selector(togglePause)

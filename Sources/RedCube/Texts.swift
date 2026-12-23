@@ -38,8 +38,8 @@ import RedCubeCore
             if cells.count == 1 {
                 return Alert(title: t("alert.down.one", cells[0].name), body: cells[0].outcome.reason.map(reason) ?? "", health: .red, isOutage: true)
             }
-            let list = cells.map { "\($0.name) (\($0.outcome.reason.map(reason) ?? "?"))" }
-            return Alert(title: t("alert.down.many", cells.count), body: list.joined(separator: ", "), health: .red, isOutage: true)
+            let list = cells.map { item($0.name, $0.outcome.reason.map(reason) ?? "?") }
+            return Alert(title: t("alert.down.many", cells.count), body: joined(list), health: .red, isOutage: true)
         case .recovered(let cells):
             let health: Health = cells.contains { $0.outcome.health == .violet } ? .violet : .green
             let partial = { (c: Cell) in c.outcome.health == .violet ? count(c.outcome) : nil }
@@ -47,9 +47,20 @@ import RedCubeCore
                 let title = partial(cells[0]).map { t("alert.up.partial", cells[0].name, $0) } ?? t("alert.up.one", cells[0].name)
                 return Alert(title: title, body: "", health: health)
             }
-            let list = cells.map { c in partial(c).map { "\(c.name) (\($0))" } ?? c.name }
-            return Alert(title: t("alert.up.many", cells.count), body: list.joined(separator: ", "), health: health)
+            let list = cells.map { c in partial(c).map { item(c.name, $0) } ?? c.name }
+            return Alert(title: t("alert.up.many", cells.count), body: joined(list), health: health)
         }
+    }
+
+    /// Name and result stay on one line.
+    private func item(_ name: String, _ result: String) -> String {
+        "\(name)\u{A0}(\(result.replacingOccurrences(of: " ", with: "\u{A0}")))"
+    }
+
+    /// Up to five names; the title has the whole number.
+    private func joined(_ items: [String]) -> String {
+        guard items.count > 5 else { return items.joined(separator: ", ") }
+        return items.prefix(4).joined(separator: ", ") + " " + t("history.more", items.count - 4)
     }
 
     /// What is wrong right now, one target per line, or a single status line.

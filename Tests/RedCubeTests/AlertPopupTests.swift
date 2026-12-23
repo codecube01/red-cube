@@ -128,7 +128,7 @@ private let up = Texts.Alert(title: "ya", body: "", health: .green)
         let engine = Engine(config: config, deps: deps), popup = popup()
         let watcher = OutageWatcher(engine: engine, popup: popup, texts: Texts(bundle: .main))
         engine.start()
-        #expect(try await until { popup.rows.first?.body == "a (HTTP 500), b (HTTP 500)" })
+        #expect(try await until { popup.rows.first?.body == "a\u{A0}(HTTP\u{A0}500), b\u{A0}(HTTP\u{A0}500)" })
         site.broken = ["https://b.example.com"]
         #expect(try await until { popup.rows.first?.body == "HTTP 500" })
         engine.pause()
@@ -190,6 +190,20 @@ private let up = Texts.Alert(title: "ya", body: "", health: .green)
         popup.send(.init(title: "b", body: "", health: .green))
         try await Task.sleep(for: .milliseconds(500))
         #expect(popup.panel.frame == last)
+        popup.dismiss()
+    }
+
+    @Test func longListIsShownWhole() throws {
+        let popup = AlertPopup(playsSound: false) { NSRect(origin: NSPoint(x: -20000, y: -20000), size: $0) }
+        let cells = (1...10).map { Cell(targetID: UUID(), name: "admin-panel production \($0)", outcome: Outcome(health: .red, reason: .noConnection)) }
+        let alert = Texts.shared.alert(.down(cells))
+        popup.send(alert)
+        popup.panel.contentView?.layoutSubtreeIfNeeded()
+        func fields(_ view: NSView) -> [NSTextField] { (view as? NSTextField).map { [$0] } ?? view.subviews.flatMap(fields) }
+        let content = try #require(popup.panel.contentView)
+        let body = try #require(fields(content).first { $0.stringValue == alert.body })
+        let needed = body.attributedStringValue.boundingRect(with: NSSize(width: body.frame.width - 4, height: 1000), options: [.usesLineFragmentOrigin])
+        #expect(body.frame.height >= floor(needed.height))
         popup.dismiss()
     }
 
