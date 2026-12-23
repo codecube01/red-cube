@@ -2,7 +2,7 @@
 
 A macOS menu bar app that checks your addresses in the background. The cube turns red and an alert drops from it when something goes down. Click the cube to see the last hour.
 
-<img src="docs/promo.gif" width="800" alt="RedCube in 20 seconds: the cube turns red, an alert drops from it, the history shows what went down">
+<img src="docs/promo.gif" width="720" height="405" alt="RedCube in 20 seconds: the cube turns red, an alert drops from it, the history shows what went down">
 
 ## Features
 
