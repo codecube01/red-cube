@@ -4,6 +4,21 @@ A macOS menu bar app that checks your addresses in the background. The cube turn
 
 <img src="docs/screenshot.png" width="405" alt="The RedCube window: git is not responding, other targets are fine">
 
+## Features
+
+- **Single addresses**: any `http` or `https` URL, with the response time and the reason when it fails: timeout, DNS, TLS, HTTP status and so on.
+- **Lists of URLs**: put many hosts into one target and see how many of them respond, for example `16/19`. Point at a bar to see which ones failed and why.
+- **Lists from a command**: a shell command prints the hosts, RedCube runs it every 5 minutes and checks whatever it returned.
+- **Proxy per target**: `http`, `https`, `socks5` or `socks5h`, so one target can go through a tunnel and the rest directly.
+- **Alerts your way**: a window under the cube that stays until everything is back, or a macOS notification.
+- **The last hour at a glance**: a strip per target, with the details of every check.
+- **Your own limits**: check every 5 seconds to 1 hour, and choose what counts as slow.
+- **Import and export**: move all settings to another Mac in one JSON file. Commands from a file run only after you confirm them.
+- **Light and native**: no Dock icon, no dependencies, no accounts, no analytics. Checks run with the `curl` that comes with macOS. Pause and start at login are built in.
+- **English and Russian**, light and dark.
+
+## The cube
+
 | Cube | Meaning |
 |---|---|
 | Green | everything responds |
@@ -70,7 +85,17 @@ Settings live in `~/Library/Application Support/RedCube/config.json`. Import and
 
 ## По-русски
 
-RedCube живёт в строке меню macOS и в фоне проверяет ваши адреса. Если что-то упало, кубик заливается красным и из-под него выезжает окно с причиной. Оно висит, пока цель не поднимется. Вместо окна можно выбрать уведомления macOS. По клику видна история за последний час, цели меняются в настройках.
+RedCube живёт в строке меню macOS и в фоне проверяет ваши адреса. Если что-то упало, кубик заливается красным и из-под него выезжает окно с причиной. Оно висит, пока цель не поднимется. Вместо окна можно выбрать уведомления macOS. По клику видна история за последний час.
+
+Что умеет:
+
+- **Отдельные адреса**: время ответа и причина, если не отвечает: таймаут, DNS, TLS, код HTTP.
+- **Списки URL**: много хостов в одной цели, видно, сколько отвечает (`16/19`) и какие упали.
+- **Списки из команды**: команда печатает хосты, RedCube запускает её каждые 5 минут и проверяет то, что она вернула.
+- **Прокси для каждой цели**: `http`, `https`, `socks5`, `socks5h`.
+- **Свои пороги**: проверка раз в 5 секунд или реже, до часа, и своя граница «медленно».
+- **Импорт и экспорт** настроек одним файлом JSON.
+- **Ничего лишнего**: без иконки в Dock, зависимостей, аккаунтов и аналитики.
 
 Установка: скачайте `.dmg` из [Releases](https://github.com/codecube01/red-cube/releases/latest) и перетащите RedCube в «Программы». Первый запуск macOS заблокирует, потому что приложение не заверено в Apple: откройте Системные настройки → Конфиденциальность и безопасность и нажмите «Всё равно открыть».
 
