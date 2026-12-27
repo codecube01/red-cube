@@ -28,6 +28,21 @@ public struct EngineDeps: Sendable {
     }
 }
 
+/// Everything the engine knows besides the config, for the next version after an update.
+public struct EngineState: Codable, Sendable {
+    struct HostList: Codable { var hosts: [String]; var fetchedAt: Date }
+    struct Name: Codable { let id: UUID; let name: String }
+
+    let savedAt: Date
+    /// Ids are not in the config file, so they travel here, in the order of the targets.
+    let targets: [Name]
+    let isPaused: Bool
+    let history: [Round]
+    let latest: [Cell]
+    let downSince: [UUID: Date]
+    let lists: [UUID: HostList]
+}
+
 @MainActor @Observable public final class Engine {
     public private(set) var config: Config
     public private(set) var history = History()
@@ -41,7 +56,7 @@ public struct EngineDeps: Sendable {
     /// Newest results of the targets that are still enabled and unchanged.
     public private(set) var latest: [Cell] = []
 
-    private struct HostList { var hosts: [String]; var fetchedAt: Date }
+    private typealias HostList = EngineState.HostList
 
     @ObservationIgnored private let deps: EngineDeps
     @ObservationIgnored private var lists: [UUID: HostList] = [:]
@@ -64,10 +79,29 @@ public struct EngineDeps: Sendable {
         isPaused ? nil : Evaluation.worst(latest.map(\.outcome.health))
     }
 
-    /// Starts paused when the config says not to check on launch.
-    public func start() {
+    public var state: EngineState {
+        EngineState(savedAt: deps.now(), targets: config.targets.map { .init(id: $0.id, name: $0.name) }, isPaused: isPaused,
+                    history: history.rounds, latest: latest, downSince: policy.downSince, lists: lists)
+    }
+
+    /// Starts paused when the config says not to check on launch, unless it goes on from a state left moments ago.
+    public func start(from state: EngineState? = nil) {
         isPaused = !config.checkOnLaunch
+        if let state { restore(state) }
         restart(after: Self.settleDelay)
+    }
+
+    private func restore(_ state: EngineState) {
+        // Later, or with other targets, it says nothing about now.
+        guard (0...120).contains(deps.now().timeIntervalSince(state.savedAt)),
+              state.targets.map(\.name) == config.targets.map(\.name) else { return }
+        config.targets = zip(config.targets, state.targets).map { $0.withID($1.id) }
+        isPaused = state.isPaused
+        history = History(rounds: state.history)
+        latest = state.latest
+        policy = AlertPolicy(downSince: state.downSince)
+        lists = state.lists
+        staleLists = Set(lists.keys)
     }
 
     public func stop() { cancel() }

@@ -34,6 +34,14 @@ struct GeneralPane: View {
                     get: { model.engine.config.checkOnLaunch }, set: { on in edits.change { $0.checkOnLaunch = on } }
                 ))
             }
+            if let updater = model.updater {
+                Section {
+                    Toggle(texts.t("settings.update.auto"), isOn: Binding(
+                        get: { model.engine.config.autoUpdate }, set: { on in edits.change { $0.autoUpdate = on } }
+                    ))
+                    UpdateRow(updater: updater, isAutomatic: model.engine.config.autoUpdate)
+                }
+            }
             Section {
                 LabeledContent(texts.t("settings.file")) {
                     HStack(spacing: 8) {
@@ -110,6 +118,36 @@ struct GeneralPane: View {
             try ConfigStore.encode(model.engine.config).write(to: url, options: .atomic)
         } catch {
             edits.failure = texts.error(error)
+        }
+    }
+}
+
+private struct UpdateRow: View {
+    let updater: Updater
+    let isAutomatic: Bool
+    private let texts = Texts.shared
+
+    var body: some View {
+        LabeledContent {
+            if case .ready = updater.phase {
+                Button(texts.t("settings.update.install")) { updater.install() }
+            } else {
+                Button(texts.t("settings.update.check")) { Task { await updater.check(byUser: true) } }
+                    .disabled(updater.phase == .checking)
+            }
+        } label: {
+            Text(texts.t("settings.update.version", "\(updater.version)"))
+            if let status { Text(status) }
+        }
+    }
+
+    private var status: String? {
+        switch updater.phase {
+        case .idle: nil
+        case .checking: texts.t("settings.update.checking")
+        case .current: texts.t("settings.update.current")
+        case .ready(let version): texts.t(isAutomatic ? "settings.update.waiting" : "settings.update.ready", version)
+        case .failed: texts.t("settings.update.failed")
         }
     }
 }

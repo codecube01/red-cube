@@ -179,6 +179,53 @@ private let ya = "https://ya.ru", ex = "https://example.com"
         #expect(engine.iconHealth == nil)
     }
 
+    /// The next version after an update, with targets that got new ids from the file.
+    private func successor(of old: Engine, names: [String] = ["ya", "ex"], after delay: TimeInterval = 3) async throws -> (Engine, () -> [String]) {
+        let state = try JSONDecoder().decode(EngineState.self, from: JSONEncoder().encode(old.state))
+        old.stop()
+        // The one sleep of this world must not belong to the old engine any more.
+        try await eventually("old engine stopped") { !world.isSleeping }
+        world.now += delay
+        let (new, log) = engine(zip(names, [ya, ex]).map { Target(name: $0, kind: .url($1)) })
+        new.start(from: state)
+        return (new, log)
+    }
+
+    @Test func updateKeepsHistoryAndOutages() async throws {
+        world.exitCodes[ex] = 28
+        let (old, _) = engine([Target(name: "ya", kind: .url(ya)), Target(name: "ex", kind: .url(ex))])
+        old.start()
+        try await nextRound(old)
+        let (new, log) = try await successor(of: old)
+        #expect(new.iconHealth == .red)
+        #expect(new.history.rounds.count == 1)
+        #expect(new.policy.downSince == old.policy.downSince)
+        try await nextRound(new)
+        #expect(log().isEmpty)
+        world.exitCodes = [:]
+        try await nextRound(new)
+        #expect(log() == ["recovered:ex"])
+        #expect(new.history.rounds.count == 3)
+    }
+
+    @Test func updateKeepsThePause() async throws {
+        let (old, _) = engine([Target(name: "ya", kind: .url(ya)), Target(name: "ex", kind: .url(ex))])
+        old.pause()
+        let (new, _) = try await successor(of: old)
+        try await settle()
+        #expect(new.isPaused)
+        #expect(!world.isSleeping)
+    }
+
+    @Test(arguments: [(["ya", "other"], 3), (["ya", "ex"], 600)] as [([String], Double)]) func foreignOrOldStateIsIgnored(names: [String], delay: Double) async throws {
+        let (old, _) = engine([Target(name: "ya", kind: .url(ya)), Target(name: "ex", kind: .url(ex))])
+        old.start()
+        try await nextRound(old)
+        let (new, _) = try await successor(of: old, names: names, after: delay)
+        #expect(new.iconHealth == nil)
+        #expect(new.history.rounds.isEmpty)
+    }
+
     @Test func startsPausedWithoutCheckOnLaunch() async throws {
         let config = Config(intervalSeconds: 10, slowThresholdMs: 1500, targets: [Target(name: "ya", kind: .url(ya))], checkOnLaunch: false)
         let engine = Engine(config: config, deps: world.deps)

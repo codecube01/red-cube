@@ -69,6 +69,7 @@ private struct FileConfig: Codable {
     let slowThresholdMs: Int
     let alertStyle: AlertStyle?
     let checkOnLaunch: Bool?
+    let autoUpdate: Bool?
     let targets: [FileTarget]
 
     init(_ config: Config) {
@@ -76,12 +77,13 @@ private struct FileConfig: Codable {
         slowThresholdMs = config.slowThresholdMs
         alertStyle = config.alertStyle
         checkOnLaunch = config.checkOnLaunch
+        autoUpdate = config.autoUpdate
         targets = config.targets.map(FileTarget.init)
     }
 
     func config() throws -> Config {
         Config(intervalSeconds: intervalSeconds, slowThresholdMs: slowThresholdMs, targets: try targets.map { try $0.target() },
-               alertStyle: alertStyle ?? .popup, checkOnLaunch: checkOnLaunch ?? true)
+               alertStyle: alertStyle ?? .popup, checkOnLaunch: checkOnLaunch ?? true, autoUpdate: autoUpdate ?? true)
     }
 }
 

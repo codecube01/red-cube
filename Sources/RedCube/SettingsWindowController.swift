@@ -20,6 +20,9 @@ import SwiftUI
         window.orderFrontRegardless()
     }
 
+    /// Open, or closed over an edit that could not be saved and would be lost.
+    var isInUse: Bool { window?.isVisible == true || edits.hasUnsaved }
+
     /// Neither closing the window nor quitting takes the focus from a field, so both come here.
     func commit() { edits.commit() }
 

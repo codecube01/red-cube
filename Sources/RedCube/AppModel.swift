@@ -8,6 +8,8 @@ import RedCubeCore
     let notifier: any Notifier
     @ObservationIgnored let store: ConfigStore
     let corruptBackup: URL?
+    /// Missing where the app cannot replace itself: on a disk image, in tests.
+    var updater: Updater?
     @ObservationIgnored private var pendingImport: Config?
 
     init(store: ConfigStore, runner: ProcessRunner, notifier: any Notifier, deps: EngineDeps? = nil) throws {

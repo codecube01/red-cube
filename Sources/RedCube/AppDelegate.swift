@@ -54,11 +54,56 @@ import RedCubeCore
                 self?.log?.alert(alert)
             }
         }
+        let handoffFile = Handoff.file(in: directory), handoff = Handoff.read(handoffFile)
+        makeUpdater(handoffFile, popup)
+        // Still the old version: the new one did not start and was taken back.
+        if let handoff, handoff.version != Self.version { model.updater?.markFailed(handoff.version) }
+        if handoff?.isPopupDismissed == true { popup.dismiss() }
         outages = OutageWatcher(engine: engine, popup: popup, texts: texts)
         followIcon(popup)
         watchSleep(engine)
         quitOnSignals()
-        engine.start()
+        engine.start(from: handoff?.engine)
+        model.updater?.start()
+        Task {
+            // Tells the helper that this version works.
+            try? await Task.sleep(for: .seconds(3))
+            try? FileManager.default.removeItem(at: handoffFile)
+        }
+    }
+
+    private static var version: String? { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String }
+
+    private func makeUpdater(_ handoffFile: URL, _ popup: AlertPopup) {
+        let app = Bundle.main.bundleURL
+        guard let version = Self.version.flatMap(AppVersion.init), let feed = Updater.Feed(Bundle.main.infoDictionary),
+              LoginItem.isPermanent(app) else { return }
+        model.updater = Updater(version: version, feed: feed, app: app, runner: runner, host: .init(
+            isAutomatic: { [weak self] in self?.model.engine.config.autoUpdate == true },
+            isQuiet: { [weak self] in
+                guard let self else { return false }
+                return !self.settings.isInUse && !self.status.isHistoryShown && NSApp.modalWindow == nil
+            },
+            restart: { [weak self] update in
+                guard let self else { return }
+                let environment = ProcessInfo.processInfo.environment.filter { ["REDCUBE_CONFIG_DIR", "REDCUBE_LOG"].contains($0.key) }
+                self.settings.commit()
+                do {
+                    try Handoff(version: "\(update.version)", isPopupDismissed: popup.isDismissed, engine: self.model.engine.state).write(to: handoffFile)
+                    try update.swap(with: app)
+                    do {
+                        try Relauncher.start(app: app, update: update, handoff: handoffFile, environment: environment)
+                    } catch {
+                        try update.swap(with: app)
+                        throw error
+                    }
+                } catch {
+                    try? FileManager.default.removeItem(at: handoffFile)
+                    throw error
+                }
+                NSApp.terminate(nil)
+            }
+        ))
     }
 
     func applicationWillTerminate(_ notification: Notification) {

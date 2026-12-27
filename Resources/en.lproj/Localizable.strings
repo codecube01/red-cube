@@ -117,3 +117,14 @@
 "settings.discard" = "Discard";
 "history.now" = "now";
 "history.strips" = "History: %d checks, %d with outages";
+
+/* Updates */
+"settings.update.auto" = "Update automatically";
+"settings.update.version" = "Version %@";
+"settings.update.checking" = "Checking…";
+"settings.update.current" = "This is the latest version";
+"settings.update.waiting" = "%@ is ready and installs when you close this window";
+"settings.update.ready" = "%@ is ready";
+"settings.update.failed" = "Could not update";
+"settings.update.check" = "Check Now";
+"settings.update.install" = "Update Now";

@@ -18,7 +18,7 @@ enum LoginItem {
     }
 
     /// Not the disk image and not the temporary copy that macOS makes of a quarantined app.
-    private static func isPermanent(_ bundle: URL) -> Bool {
+    static func isPermanent(_ bundle: URL) -> Bool {
         !bundle.path.hasPrefix("/Volumes/") && !bundle.path.contains("/AppTranslocation/")
     }
 }

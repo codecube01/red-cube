@@ -117,3 +117,14 @@
 "settings.discard" = "Не добавлять";
 "history.now" = "сейчас";
 "history.strips" = "История: проверок %d, с падениями %d";
+
+/* Updates */
+"settings.update.auto" = "Обновлять автоматически";
+"settings.update.version" = "Версия %@";
+"settings.update.checking" = "Проверяю…";
+"settings.update.current" = "Это последняя версия";
+"settings.update.waiting" = "%@ загружена и установится, когда вы закроете окно";
+"settings.update.ready" = "%@ загружена";
+"settings.update.failed" = "Не удалось обновить";
+"settings.update.check" = "Проверить сейчас";
+"settings.update.install" = "Обновить сейчас";

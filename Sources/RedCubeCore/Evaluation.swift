@@ -1,20 +1,20 @@
 import Foundation
 
-public enum FailureReason: Hashable, Sendable {
+public enum FailureReason: Hashable, Codable, Sendable {
     case timeout, http(Int), dns, proxy, noConnection, tls, curl(Int32), noHosts
 }
 
 /// Raw values grow with severity.
-public enum Health: Int, Sendable, CaseIterable {
+public enum Health: Int, Codable, Sendable, CaseIterable {
     case green, yellow, violet, red
 }
 
-public struct HostFailure: Sendable, Equatable {
+public struct HostFailure: Codable, Sendable, Equatable {
     public let host: String
     public let reason: FailureReason
 }
 
-public struct Outcome: Sendable, Equatable {
+public struct Outcome: Codable, Sendable, Equatable {
     public let health: Health
     public var ms: Int? = nil
     public var ok: Int? = nil

@@ -16,7 +16,7 @@ import RedCubeCore
     private static let width: CGFloat = 320
     private var outage: Texts.Alert?
     private var notices: [Texts.Alert] = []
-    private var isDismissed = false
+    private(set) var isDismissed = false
     private var isHeld = false { didSet { showCross() } }
     private var times: [NSTextField] = []
     private var cross: NSButton?

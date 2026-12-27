@@ -66,6 +66,8 @@ import Testing
         let texts = Texts(bundle: try #require(Bundle(url: URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appending(path: "Resources/\(language).lproj"))))
         Texts.shared = texts
+        model.updater = Updater(version: AppVersion("0.2.0")!, feed: .init(url: URL(filePath: "/none"), key: Data()), app: folder,
+                                runner: ProcessRunner(), host: .init(isAutomatic: { true }, isQuiet: { false }, restart: { _ in }))
         let settings = SettingsWindowController(model: model)
         let targets = model.engine.config.targets
         for (page, name) in [(SettingsView.Page.general, "general"), (.alerts, "alerts"), (.target(targets[3].id), "target"),

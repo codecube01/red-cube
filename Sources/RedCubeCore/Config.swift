@@ -48,9 +48,11 @@ public struct Config: Sendable {
     public var alertStyle: AlertStyle
     /// Off means the app starts paused.
     public var checkOnLaunch: Bool
+    public var autoUpdate: Bool
 
-    public init(intervalSeconds: Int, slowThresholdMs: Int, targets: [Target], alertStyle: AlertStyle = .popup, checkOnLaunch: Bool = true) {
-        self.alertStyle = alertStyle; self.checkOnLaunch = checkOnLaunch
+    public init(intervalSeconds: Int, slowThresholdMs: Int, targets: [Target], alertStyle: AlertStyle = .popup,
+                checkOnLaunch: Bool = true, autoUpdate: Bool = true) {
+        self.alertStyle = alertStyle; self.checkOnLaunch = checkOnLaunch; self.autoUpdate = autoUpdate
         self.intervalSeconds = intervalSeconds; self.slowThresholdMs = slowThresholdMs; self.targets = targets
     }
 

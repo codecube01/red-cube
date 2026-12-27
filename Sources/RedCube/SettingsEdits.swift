@@ -22,6 +22,8 @@ import RedCubeCore
 
     init(model: AppModel) { self.model = model }
 
+    var hasUnsaved: Bool { newTarget != nil || !numbers.isEmpty || !targets.isEmpty }
+
     func number(_ field: Field) -> String { numbers[field] ?? String(saved(field)) }
 
     func type(_ text: String, in field: Field) {

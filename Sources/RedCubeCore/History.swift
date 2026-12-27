@@ -1,13 +1,15 @@
 import Foundation
 
 /// One target in one round. The name is copied, so later edits do not rewrite history.
-public struct Cell: Sendable {
+public struct Cell: Codable, Sendable {
     public let targetID: UUID
     public let name: String
     public let outcome: Outcome
 }
 
-public struct Round: Sendable, Identifiable {
+public struct Round: Codable, Sendable, Identifiable {
+    private enum CodingKeys: CodingKey { case finishedAt, cells }
+
     public let id = UUID()
     public let finishedAt: Date
     public let cells: [Cell]

@@ -18,6 +18,7 @@ A macOS menu bar app that checks your addresses in the background. The cube turn
 - **Your own limits**: check every 5 seconds to 1 hour, and choose what counts as slow.
 - **Import and export**: move all settings to another Mac in one JSON file. Commands from a file run only after you confirm them.
 - **Light and native**: no Dock icon, no dependencies, no accounts, no analytics. Checks run with the `curl` that comes with macOS. It starts at login and begins checking right away; both can be turned off in the settings.
+- **Updates itself**: new versions install in the background while no RedCube window is open. The history, the pause and the current outages survive the restart.
 - **English and Russian**, light and dark.
 
 ## The cube
@@ -40,7 +41,7 @@ The window shows one strip per target and one bar per check, newest on the right
 
 1. Download the `.dmg` from [Releases](https://github.com/codecube01/red-cube/releases/latest), open it and drag RedCube to Applications. You need macOS 14 or later and Apple silicon.
 2. Open RedCube. macOS blocks the first start, because the app is not notarized by Apple.
-3. Go to System Settings → Privacy & Security, scroll down and click **Open Anyway** next to RedCube. This is needed once per version.
+3. Go to System Settings → Privacy & Security, scroll down and click **Open Anyway** next to RedCube. This is needed once: later versions come by themselves.
 
 RedCube has no Dock icon: look for the cube in the menu bar. If you prefer not to trust a ready-made file, build it yourself.
 
@@ -57,6 +58,12 @@ scripts/package.sh        # packs it into build/RedCube-<version>-arm64.dmg
 Move the app to `/Applications` before the first start: RedCube adds itself to the login items then. You can turn this off in the settings. Run the tests with `scripts/test.sh`.
 
 If you chose macOS notifications and dismissed the prompt, turn notifications on in System Settings → Notifications → RedCube.
+
+## Updates
+
+A new version is installed only if it is signed with the project's Ed25519 key; the public half is in `Resources/Info.plist`. If it does not start, the previous one comes back. Version 0.1.0 cannot update itself: install the next one by hand.
+
+Maintainers publish with `scripts/release.sh <version>` from `main`. The secret key is in the login keychain as `red-cube-update-key`. Keep a copy: without it installed apps accept no more updates.
 
 ## Targets
 
@@ -76,6 +83,7 @@ Settings live in `~/Library/Application Support/RedCube/config.json`. Import and
   "slowThresholdMs": 1500,
   "alertStyle": "popup",
   "checkOnLaunch": true,
+  "autoUpdate": true,
   "targets": [
     { "name": "ya", "enabled": true, "type": "url", "url": "https://ya.ru" },
     { "name": "git", "enabled": true, "type": "url", "url": "https://git.example.com", "proxy": "socks5h://127.0.0.1:1080" },
@@ -87,6 +95,7 @@ Settings live in `~/Library/Application Support/RedCube/config.json`. Import and
 
 - `alertStyle` is `popup` or `system`.
 - `checkOnLaunch` is `true` by default; with `false` RedCube starts paused.
+- `autoUpdate` is `true` by default. RedCube then asks GitHub for a new version every 6 hours; with `false` it does so only when you click **Check Now**.
 - Use full paths in commands: the app does not see the `PATH` of your terminal.
 - Import shows every command in the file and runs nothing until you confirm.
 - A password inside a proxy address is stored as plain text, is included in exports, and is visible to other processes on your Mac while a check runs.

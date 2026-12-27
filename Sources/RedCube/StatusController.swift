@@ -24,6 +24,8 @@ import RedCubeCore
         refresh()
     }
 
+    var isHistoryShown: Bool { popover.isShown }
+
     func showHistory() {
         guard let button = item.button, !popover.isShown else { return }
         // Without this the popover of a Dock-less app does not get the keyboard or close on an outside click.
