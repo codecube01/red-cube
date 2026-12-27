@@ -49,6 +49,7 @@
 "settings.interval" = "Проверять каждые";
 "settings.threshold" = "Считать медленным от";
 "settings.login" = "Запускать при входе в систему";
+"settings.checkOnLaunch" = "Начинать проверки при запуске";
 "settings.login.approve" = "Разрешите RedCube в системных настройках: Основные → Объекты входа.";
 "settings.denied" = "Уведомления запрещены, о падениях вы не узнаете.";
 "settings.openSystem" = "Открыть системные настройки";

@@ -8,6 +8,7 @@ private let example = """
   "intervalSeconds": 10,
   "slowThresholdMs": 1500,
   "alertStyle": "system",
+  "checkOnLaunch": false,
   "targets": [
     { "name": "ya", "enabled": true, "type": "url", "url": "https://ya.ru" },
     { "name": "git", "enabled": true, "type": "url", "url": "https://git.example.com", "proxy": "socks5h://127.0.0.1:1080" },
@@ -52,6 +53,14 @@ private func json(target: String) -> String {
         let written = try #require(JSONSerialization.jsonObject(with: data) as? NSDictionary)
         let source = try #require(JSONSerialization.jsonObject(with: Data(example.utf8)) as? NSDictionary)
         #expect(written == source)
+    }
+
+    @Test func checkOnLaunchIsOnUnlessTurnedOff() throws {
+        #expect(Config.default.checkOnLaunch)
+        #expect(try decode(json(target: #"{"name":"a","type":"url","url":"https://ya.ru"}"#)).checkOnLaunch)
+        var config = Config.default
+        config.checkOnLaunch = false
+        #expect(try !ConfigStore.decode(ConfigStore.encode(config)).checkOnLaunch)
     }
 
     @Test func alertStyleIsOptional() throws {

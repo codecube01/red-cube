@@ -49,6 +49,7 @@
 "settings.interval" = "Check every";
 "settings.threshold" = "Slow from";
 "settings.login" = "Start at login";
+"settings.checkOnLaunch" = "Start checking at launch";
 "settings.login.approve" = "Allow RedCube in System Settings: General → Login Items.";
 "settings.denied" = "Notifications are off, so you will not hear about outages.";
 "settings.openSystem" = "Open System Settings";

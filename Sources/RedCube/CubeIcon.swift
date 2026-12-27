@@ -1,7 +1,7 @@
 import AppKit
 import RedCubeCore
 
-/// A cube filled with the color of the worst state: green, yellow or red. When idle, only its plain edges are left.
+/// A cube filled with the color of the worst state: green, yellow, violet or red. When idle, only its plain edges are left.
 enum CubeIcon {
     static func color(_ health: Health?) -> NSColor {
         switch health {
@@ -29,13 +29,7 @@ enum CubeIcon {
         func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * s, y: rect.minY + y * s) }
         let top = p(9, 16.6), upLeft = p(2.4, 12.8), upRight = p(15.6, 12.8), center = p(9, 9)
         let downLeft = p(2.4, 5.2), downRight = p(15.6, 5.2), bottom = p(9, 1.4)
-        let ink: NSColor = switch health {
-        case nil: .black
-        case .green: color(.green)
-        // The menu bar needs one "look here" color; the history tells slow from partial.
-        case .yellow, .violet: color(.yellow)
-        case .red: color(.red)
-        }
+        let ink: NSColor = health == nil ? .black : color(health)
 
         // One layer, so crossing lines do not add up and the cut-out edges do not reach the background.
         context.saveGState()

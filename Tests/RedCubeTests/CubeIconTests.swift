@@ -12,8 +12,7 @@ import Testing
     }
 
     @Test func statesLookDifferent() throws {
-        #expect(Set(try [nil, .green, .yellow, .red].map(pixels)).count == 4)
-        #expect(try pixels(.violet) == pixels(.yellow))
+        #expect(Set(try all.map(pixels)).count == all.count)
     }
 
     /// A template image takes the color of the neighboring menu bar icons.
@@ -29,7 +28,7 @@ import Testing
             let bitmap = try #require(NSBitmapImageRep(data: tiff))
             return try #require(bitmap.colorAt(x: bitmap.pixelsWide * 31 / 100, y: bitmap.pixelsHigh * 58 / 100)).alphaComponent
         }
-        for health in [Health.green, .yellow, .red] { #expect(try alpha(health) == 1) }
+        for health in [Health.green, .yellow, .violet, .red] { #expect(try alpha(health) == 1) }
         #expect(try alpha(nil) == 0)
     }
 

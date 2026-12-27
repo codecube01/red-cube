@@ -179,6 +179,18 @@ private let ya = "https://ya.ru", ex = "https://example.com"
         #expect(engine.iconHealth == nil)
     }
 
+    @Test func startsPausedWithoutCheckOnLaunch() async throws {
+        let config = Config(intervalSeconds: 10, slowThresholdMs: 1500, targets: [Target(name: "ya", kind: .url(ya))], checkOnLaunch: false)
+        let engine = Engine(config: config, deps: world.deps)
+        engine.start()
+        try await settle()
+        #expect(engine.isPaused)
+        #expect(!world.isSleeping)
+        #expect(world.curlCalls.isEmpty)
+        engine.resume()
+        try await eventually("round after resume") { engine.iconHealth == .green }
+    }
+
     @Test func wakingWhilePausedStaysPaused() async throws {
         let (engine, _) = engine([Target(name: "ya", kind: .url(ya))])
         engine.start()

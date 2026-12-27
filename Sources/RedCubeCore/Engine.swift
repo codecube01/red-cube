@@ -64,7 +64,11 @@ public struct EngineDeps: Sendable {
         isPaused ? nil : Evaluation.worst(latest.map(\.outcome.health))
     }
 
-    public func start() { restart(after: Self.settleDelay) }
+    /// Starts paused when the config says not to check on launch.
+    public func start() {
+        isPaused = !config.checkOnLaunch
+        restart(after: Self.settleDelay)
+    }
 
     public func stop() { cancel() }
 

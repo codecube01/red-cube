@@ -17,7 +17,7 @@ A macOS menu bar app that checks your addresses in the background. The cube turn
 - **The last hour at a glance**: a strip per target, with the details of every check.
 - **Your own limits**: check every 5 seconds to 1 hour, and choose what counts as slow.
 - **Import and export**: move all settings to another Mac in one JSON file. Commands from a file run only after you confirm them.
-- **Light and native**: no Dock icon, no dependencies, no accounts, no analytics. Checks run with the `curl` that comes with macOS. Pause and start at login are built in.
+- **Light and native**: no Dock icon, no dependencies, no accounts, no analytics. Checks run with the `curl` that comes with macOS. It starts at login and begins checking right away; both can be turned off in the settings.
 - **English and Russian**, light and dark.
 
 ## The cube
@@ -25,7 +25,8 @@ A macOS menu bar app that checks your addresses in the background. The cube turn
 | Cube | Meaning |
 |---|---|
 | Green | everything responds |
-| Yellow | something is slow (1500 ms by default), or only a part of a host group responds |
+| Yellow | something is slow (1500 ms by default) |
+| Violet | only a part of a host group responds |
 | Red | an address or a whole group is down |
 | Only edges, plain like other icons | paused, no targets, or no results yet |
 
@@ -53,7 +54,7 @@ open build/RedCube.app
 scripts/package.sh        # packs it into build/RedCube-<version>-arm64.dmg
 ```
 
-Move the app to `/Applications` before you turn on "Start at login". Run the tests with `scripts/test.sh`.
+Move the app to `/Applications` before the first start: RedCube adds itself to the login items then. You can turn this off in the settings. Run the tests with `scripts/test.sh`.
 
 If you chose macOS notifications and dismissed the prompt, turn notifications on in System Settings → Notifications → RedCube.
 
@@ -74,6 +75,7 @@ Settings live in `~/Library/Application Support/RedCube/config.json`. Import and
   "intervalSeconds": 10,
   "slowThresholdMs": 1500,
   "alertStyle": "popup",
+  "checkOnLaunch": true,
   "targets": [
     { "name": "ya", "enabled": true, "type": "url", "url": "https://ya.ru" },
     { "name": "git", "enabled": true, "type": "url", "url": "https://git.example.com", "proxy": "socks5h://127.0.0.1:1080" },
@@ -84,6 +86,7 @@ Settings live in `~/Library/Application Support/RedCube/config.json`. Import and
 ```
 
 - `alertStyle` is `popup` or `system`.
+- `checkOnLaunch` is `true` by default; with `false` RedCube starts paused.
 - Use full paths in commands: the app does not see the `PATH` of your terminal.
 - Import shows every command in the file and runs nothing until you confirm.
 - A password inside a proxy address is stored as plain text, is included in exports, and is visible to other processes on your Mac while a check runs.

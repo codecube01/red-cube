@@ -30,6 +30,9 @@ struct GeneralPane: View {
                 if login == .requiresApproval {
                     Notice(text: texts.t("settings.login.approve"), button: texts.t("settings.openSystem")) { SMAppService.openSystemSettingsLoginItems() }
                 }
+                Toggle(texts.t("settings.checkOnLaunch"), isOn: Binding(
+                    get: { model.engine.config.checkOnLaunch }, set: { on in edits.change { $0.checkOnLaunch = on } }
+                ))
             }
             Section {
                 LabeledContent(texts.t("settings.file")) {

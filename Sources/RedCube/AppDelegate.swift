@@ -31,6 +31,8 @@ import RedCubeCore
             NSApp.terminate(nil)
             return
         }
+        // A trial run with its own config leaves the system alone.
+        if env["REDCUBE_CONFIG_DIR"] == nil { LoginItem.enableOnce() }
         log = EventLog(path: env["REDCUBE_LOG"])
         settings = SettingsWindowController(model: model)
         NSApp.mainMenu = MainMenu.make(texts: texts, settings: settings)
